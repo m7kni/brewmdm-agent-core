@@ -1,0 +1,76 @@
+#!/bin/sh
+set -eu
+
+# `fail` always ends stderr with the exact, stable marker line below --
+# Scripts/check-package-policy.test.sh's `expect_failure` helper asserts on
+# that literal last line across a dozen deliberately-broken fixtures, so it
+# must never change. The optional $1 is an additional diagnostic line
+# printed *before* the marker, naming which specific assertion tripped and
+# what it expected -- without it, every rejection reads identically as
+# "immutable protocol dependency policy failed" with no way to tell which of
+# the checks below actually fired, on this machine or any other.
+fail() {
+  reason=${1:-}
+  if [ -n "$reason" ]; then
+    echo "check-package-policy: $reason" >&2
+  fi
+  echo 'immutable protocol dependency policy failed' >&2
+  exit 1
+}
+
+test "$#" -eq 2 || fail "expected exactly 2 arguments (manifest, resolved), got $#"
+manifest=$1
+resolved=$2
+test -f "$manifest" || fail "manifest not found: $manifest"
+test -f "$resolved" || fail "resolved file not found: $resolved"
+command -v python3 >/dev/null 2>&1 || fail 'python3 is required to validate Package.resolved'
+
+revision='1b8999df67e7f45f3a2b829b042a6509a9a9949d'
+url='https://github.com/brewmdm/protocol.git'
+
+count=$(grep -Fxc "let protocolRevision = \"$revision\"" "$manifest" || true)
+test "$count" -eq 1 || fail "expected exactly one line 'let protocolRevision = \"$revision\"' in $manifest, found $count"
+
+count=$(grep -Fc "url: \"$url\"" "$manifest" || true)
+test "$count" -eq 1 || fail "expected exactly one occurrence of 'url: \"$url\"' in $manifest, found $count"
+
+count=$(grep -Fc 'revision: protocolRevision' "$manifest" || true)
+test "$count" -eq 1 || fail "expected exactly one occurrence of 'revision: protocolRevision' in $manifest, found $count"
+
+count=$(grep -Fc '.product(name: "BrewMDMProtocol", package: "protocol")' "$manifest" || true)
+test "$count" -eq 3 || fail "expected exactly 3 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"protocol\")' in $manifest, found $count"
+
+count=$(grep -Fc '.package(' "$manifest" || true)
+test "$count" -eq 1 || fail "expected exactly one '.package(' declaration in $manifest, found $count"
+
+if grep -Eq 'branch:|from:|exact:|\.upToNext|\.range' "$manifest"; then
+  fail "found a mutable version selector (branch:/from:/exact:/.upToNext.../.range...) in $manifest; the protocol dependency must be pinned by revision: only"
+fi
+
+python3 - "$resolved" "$url" "$revision" <<'PY' || fail 'Package.resolved protocol pin is not exact and immutable'
+import json
+import sys
+
+path, expected_url, expected_revision = sys.argv[1:]
+try:
+    with open(path, encoding="utf-8") as handle:
+        document = json.load(handle)
+except (OSError, UnicodeError, json.JSONDecodeError):
+    raise SystemExit(1)
+
+pins = document.get("pins")
+if not isinstance(pins, list):
+    raise SystemExit(1)
+matches = [pin for pin in pins if pin.get("identity") == "protocol"]
+if len(matches) != 1:
+    raise SystemExit(1)
+pin = matches[0]
+if pin.get("kind") != "remoteSourceControl":
+    raise SystemExit(1)
+if pin.get("location") != expected_url:
+    raise SystemExit(1)
+if pin.get("state") != {"revision": expected_revision}:
+    raise SystemExit(1)
+PY
+
+echo 'immutable protocol dependency policy passed'

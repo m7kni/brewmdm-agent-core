@@ -1,8 +1,8 @@
 # Shared agent-core dependency pinning
 
-Status: AC5 documentation-first record. This document freezes the dependency
-relationship; it does not create a package manifest, move source, publish a
-release, or repin a product.
+Status: extraction-release contract. This document freezes the dependency
+relationship and selects `v0.1.0` as the first immutable core coordinate. The
+tag is published only after the extraction package passes its gate.
 
 ## Settled lockstep
 
@@ -33,17 +33,16 @@ The Linux-agent relationship is recorded here for its future bootstrap only.
 Linux-agent is not edited by this lane, and no Linux-agent package or release
 path is inferred from this document.
 
-## Current unresolved release boundary
+## First immutable release boundary
 
-The exact agent-core tag/version is unresolved. The core repository currently
-has only its `main` seed and no immutable package release. Publication
-authority is absent for this lane. Consequently implementation cannot begin:
-there is no permitted core tag to put in either product manifest, and no core
-release whose embedded protocol revision can satisfy the equality lock.
+The first extracted core release is `v0.1.0`. It is tagged on the extraction
+commit, never on the seed/document-only commit. That release embeds the pinned
+protocol revision and is the sole core coordinate products may select for this
+initial extraction.
 
-This lane must not create or push a tag, create or publish a release, or choose
-a package product/target coordinate. It must also not add a local path
-dependency as a substitute for the immutable package relationship.
+The macOS product does not substitute a local path dependency. It selects the
+immutable tagged package, retains its direct protocol pin for non-core imports,
+and validates that the two revisions are equal.
 
 ## Read-only path inventory
 
@@ -54,7 +53,7 @@ no such pin or manifest exists at present; it is not permission to create one.
 
 | Repository | Core pin paths currently present | Package and release workflow paths currently present |
 | --- | --- | --- |
-| `m7kni/brewmdm-agent-core` (`/private/tmp/agent-core-seed`) | None | `Package.swift` absent; `Package.resolved` absent; `.github/workflows/release-package.yml` absent. The seed contains only `.coderabbit.yaml`. |
+| `m7kni/brewmdm-agent-core` | None | `Package.swift` and `Package.resolved`; no release workflow. |
 | `m7kni/brewmdm-macos-agent` | None yet | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `.github/workflows/release-package.yml` |
 | `m7kni/brewmdm-linux-agent` | None | `Package.swift` absent; `Package.resolved` absent; `.github/workflows/ci.yml` absent; `.github/workflows/release-package.yml` absent. |
 

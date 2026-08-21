@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Under `set -e`, a bare failing `test`/command exits silently with no
+# diagnostic at all -- CI then shows only "Process completed with exit
+# code 1" (see Scripts/resolve-protocol-root.sh's header). Name the exact
+# command and line that failed before the shell unwinds.
+report_error() {
+  local status=$?
+  local command=$BASH_COMMAND
+  local line=${BASH_LINENO[0]}
+  echo "check-package-policy.test: FAILED at line $line: $command (exit $status)" >&2
+  return "$status"
+}
+trap report_error ERR
+
+repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+checker="$repo_root/Scripts/check-package-policy.sh"
+temporary_root=$(mktemp -d "${TMPDIR:-/tmp}/brewmdm-package-policy.XXXXXX")
+case "$temporary_root" in
+  "${TMPDIR:-/tmp}"/brewmdm-package-policy.*) ;;
+  *) echo 'unexpected temporary path' >&2; exit 1 ;;
+esac
+trap 'rm -rf -- "$temporary_root"' EXIT HUP INT TERM
+
+expect_failure() {
+  name=$1
+  manifest=$2
+  resolved=$3
+  if "$checker" "$manifest" "$resolved" >"$temporary_root/$name.stdout" 2>"$temporary_root/$name.stderr"; then
+    echo "policy unexpectedly accepted $name" >&2
+    exit 1
+  fi
+  test ! -s "$temporary_root/$name.stdout"
+  # The checker now prepends an optional diagnostic line naming which
+  # specific assertion failed (Scripts/check-package-policy.sh), so stderr
+  # may carry more than one line. Only the final line is the stable,
+  # test-checkable marker; require it stay exactly that, whatever
+  # diagnostic detail precedes it.
+  test "$(tail -n 1 "$temporary_root/$name.stderr")" = 'immutable protocol dependency policy failed'
+}
+
+"$checker" "$repo_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
+
+perl -0pi -e 's/1b8999df67e7f45f3a2b829b042a6509a9a9949d/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
+expect_failure changed-manifest-revision "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's#https://github.com/brewmdm/protocol\.git#https://github.com/brewmdm/protocol#' "$temporary_root/Package.swift"
+expect_failure changed-url "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's/BrewMDMProtocol/BrewMDMProtocolMutable/' "$temporary_root/Package.swift"
+expect_failure changed-product "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's/revision: protocolRevision/branch: "main"/' "$temporary_root/Package.swift"
+expect_failure mutable-branch "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's/revision: protocolRevision/exact: "0.1.0"/' "$temporary_root/Package.swift"
+expect_failure mutable-exact-version "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's/revision: protocolRevision/from: "0.1.0"/' "$temporary_root/Package.swift"
+expect_failure mutable-semantic-range "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
+perl -0pi -e 's/1b8999df67e7f45f3a2b829b042a6509a9a9949d/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' "$temporary_root/Package.resolved"
+expect_failure changed-resolution "$repo_root/Package.swift" "$temporary_root/Package.resolved"
+
+cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
+perl -0pi -e 's/"identity" : "swift-asn1"/"identity" : "protocol"/; s#https://github.com/apple/swift-asn1\.git#https://github.com/brewmdm/protocol.git#' "$temporary_root/Package.resolved"
+expect_failure duplicate-protocol-pin "$repo_root/Package.swift" "$temporary_root/Package.resolved"
+
+: >"$temporary_root/Package.resolved"
+expect_failure missing-resolution "$repo_root/Package.swift" "$temporary_root/Package.resolved"
+
+echo 'immutable protocol dependency policy tests passed'

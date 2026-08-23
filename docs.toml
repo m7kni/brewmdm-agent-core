@@ -1,0 +1,12 @@
+[site]
+name = "BrewMDM Agent Core"
+description = "Shared platform-neutral Swift libraries for BrewMDM agent build identity and Homebrew inventory projection."
+
+[[site.nav]]
+Home = "index.md"
+
+[[site.nav]]
+Architecture = "architecture.md"
+
+[[site.nav]]
+"Dependency pinning" = "dependency-pinning.md"

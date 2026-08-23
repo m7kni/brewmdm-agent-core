@@ -1,0 +1,94 @@
+# Architecture and use
+
+The package has two library targets and one shared protocol dependency:
+
+```text
+BrewMDMBuild -----------┐
+                        ├── BrewMDMProtocol
+BrewMDMInventoryCore ---┘
+```
+
+The dependency is declared by revision in `Package.swift`. The package
+manifest also derives the compiled protocol-revision define from that one
+manifest value, so build identity and the dependency pin travel together.
+
+## Build identity
+
+`BrewMDMAgentBuildVariant` has exactly two cases: `test` and `production`.
+The package selects the case through `BREWMDM_BUILD_VARIANT`, defaulting to
+`production` when the environment variable is absent. Each case maps to an
+endpoint-update variant, root-eligibility value, product identifier prefix,
+installer package identifier, and suffixed package version.
+
+`BrewMDMAgentBuild` exposes the selected `variant` and the
+`compiledProtocolRevision`. The compile-time guards in the source reject a
+build that does not select both a build variant and a protocol revision.
+
+`BrewCommandPathShimAssets` is the other part of this library. It publishes
+the paths and identifiers the product uses for command-path activation, the
+launcher, the observer, state, and the bundled launcher/tombstone templates.
+It derives package-owned identifiers from the selected build prefix rather
+than maintaining a second set of variant literals.
+
+For a caller that needs the selected identity:
+
+```swift
+import BrewMDMBuild
+
+let variant = BrewMDMAgentBuild.variant
+let protocolRevision = BrewMDMAgentBuild.compiledProtocolRevision
+let observerIdentifier = BrewCommandPathShimAssets.observerBundleIdentifier
+```
+
+## Inventory projection
+
+`HomebrewInventorySourceV2` accepts already-captured `Data`. It does not fetch
+metadata from a server. The source boundary is deliberately layered:
+
+1. `SourceJSONPreflight` checks UTF-8 and parses the complete JSON document,
+   rejecting malformed documents, duplicate object members, excessive nesting,
+   excessive node counts, and oversized strings.
+2. The typed decoder reads the selected formula and cask fields and rejects
+   invalid source shapes or source limits.
+3. Projection creates protocol models, sorts identities and versions using
+   deterministic UTF-8 ordering, and validates the resulting model with the
+   protocol conformance checks.
+
+The main entry points are:
+
+| Entry point | Result |
+| --- | --- |
+| `decodeAndProject(_:)` | Installed formula and cask content in the protocol's V1 model. |
+| `decodeCatalogueMetadata(_:)` | Endpoint-owned catalogue presentation metadata and target availability derived from captured local info data. |
+| `decodeFormulaLicenceMetadata(_:)` | Formula-only identity and licence metadata, in canonical identity order. |
+| `decodeOutdatedAndProject(_:installed:)` | Outdated formula and cask projection correlated to the installed identities. |
+| `parseVersions(_:)` | Validated source-version values from captured version output. |
+
+The source adapter reports failures through `HomebrewInventorySourceError`,
+including invalid UTF-8, invalid JSON, duplicate keys, source limits, invalid
+source fields, invalid projected content, and invalid version output.
+
+For a caller that already has the local JSON capture:
+
+```swift
+import BrewMDMInventoryCore
+
+let installed = try HomebrewInventorySourceV2.decodeAndProject(capturedJSON)
+let catalogue = try HomebrewInventorySourceV2.decodeCatalogueMetadata(capturedJSON)
+```
+
+`decodeCatalogueMetadata` builds identities from the source tap and token, then
+selects availability for the compilation target. The caller still owns when
+and how the capture is obtained; this module only validates and projects the
+bytes it receives.
+
+## Boundary for product code
+
+The core returns protocol model values and deterministic errors. It does not
+perform installation, signing, packaging, notarisation, process supervision,
+or transport. Keeping those concerns outside these targets lets both agent
+products consume the same protocol-facing behavior while retaining their own
+platform and deployment boundaries.
+
+See [dependency pinning](dependency-pinning.md) before changing the protocol
+or core relationship.

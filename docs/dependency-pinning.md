@@ -1,8 +1,9 @@
 # Shared agent-core dependency pinning
 
 Status: extraction-release contract. This document freezes the dependency
-relationship and selects `v0.1.0` as the first immutable core coordinate. The
-tag is published only after the extraction package passes its gate.
+relationship and selects `v0.1.1` as the first immutable core coordinate that
+products may consume. The tag is published only after the extraction package
+passes its gate.
 
 ## Settled lockstep
 
@@ -35,10 +36,21 @@ path is inferred from this document.
 
 ## First immutable release boundary
 
-The first extracted core release is `v0.1.0`. It is tagged on the extraction
-commit, never on the seed/document-only commit. That release embeds the pinned
-protocol revision and is the sole core coordinate products may select for this
-initial extraction.
+The first consumable core release is `v0.1.1`. It is tagged on a commit that
+carries the extraction, never on the seed/document-only commit. That release
+embeds the pinned protocol revision and is the sole core coordinate products may
+select for this initial extraction.
+
+**`v0.1.0` is superseded and must not be selected by any product — Rob,
+2026-08-23.** It remains published and immutable at `9b9acf8`; it is not
+retagged, moved or deleted. It is superseded because `c495786` fixed a latent
+defect in the manifest it froze: the compiled-revision define retyped the
+protocol SHA instead of interpolating `protocolRevision`, so repinning the
+dependency alone built clean while `compiledProtocolRevision` still reported the
+old revision. `v0.1.0` had no landed consumer at the moment it was superseded,
+so nothing depended on it and no repin cycle is owed. Selecting it now would
+ship the first product repin against a manifest with a known defect and require
+an immediate second repin.
 
 The macOS product does not substitute a local path dependency. It selects the
 immutable tagged package, retains its direct protocol pin for non-core imports,

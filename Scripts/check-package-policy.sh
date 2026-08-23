@@ -37,6 +37,20 @@ test "$count" -eq 1 || fail "expected exactly one occurrence of 'url: \"$url\"' 
 count=$(grep -Fc 'revision: protocolRevision' "$manifest" || true)
 test "$count" -eq 1 || fail "expected exactly one occurrence of 'revision: protocolRevision' in $manifest, found $count"
 
+# The compiled-revision define must be DERIVED from protocolRevision, never
+# retyped. The define and the `#if`/literal pair in
+# Sources/BrewMDMBuild/BrewMDMAgentBuild.swift already protect each other --
+# a mismatch trips that file's `#else #error`. Nothing tied either of them
+# back to the dependency pin, so repinning protocolRevision alone used to
+# build clean while compiledProtocolRevision still reported the OLD SHA.
+# Interpolating closes the chain: pin -> define -> compiled constant.
+count=$(grep -Fc '.define("BREWMDM_PROTOCOL_REVISION_\(protocolRevision)")' "$manifest" || true)
+test "$count" -eq 1 || fail "expected exactly one interpolated '.define(\"BREWMDM_PROTOCOL_REVISION_\\(protocolRevision)\")' in $manifest, found $count"
+
+if grep -Eq 'BREWMDM_PROTOCOL_REVISION_[0-9a-f]{40}' "$manifest"; then
+  fail "found a hard-coded protocol revision in a BREWMDM_PROTOCOL_REVISION_ define in $manifest; it must interpolate \\(protocolRevision) so a repin cannot silently leave it behind"
+fi
+
 count=$(grep -Fc '.product(name: "BrewMDMProtocol", package: "protocol")' "$manifest" || true)
 test "$count" -eq 3 || fail "expected exactly 3 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"protocol\")' in $manifest, found $count"
 

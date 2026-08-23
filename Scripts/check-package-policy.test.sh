@@ -60,6 +60,25 @@ cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
 perl -0pi -e 's/revision: protocolRevision/branch: "main"/' "$temporary_root/Package.swift"
 expect_failure mutable-branch "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
+# Retyping the revision into the define is the exact regression that used to
+# build clean while reporting a stale compiledProtocolRevision.
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's/BREWMDM_PROTOCOL_REVISION_\\\(protocolRevision\)/BREWMDM_PROTOCOL_REVISION_1b8999df67e7f45f3a2b829b042a6509a9a9949d/' "$temporary_root/Package.swift"
+expect_failure hard-coded-revision-define "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+# A define that drifts from the pin must be rejected even when it is not the
+# current revision, so the check cannot be satisfied by matching one SHA.
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's/BREWMDM_PROTOCOL_REVISION_\\\(protocolRevision\)/BREWMDM_PROTOCOL_REVISION_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
+expect_failure drifted-revision-define "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+# Dropping the define entirely leaves BrewMDMAgentBuild.swift's `#else
+# #error` as the only guard; the policy must reject it before the compiler
+# has to.
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
+perl -0pi -e 's/^.*BREWMDM_PROTOCOL_REVISION_.*\n//m' "$temporary_root/Package.swift"
+expect_failure missing-revision-define "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
 perl -0pi -e 's/revision: protocolRevision/exact: "0.1.0"/' "$temporary_root/Package.swift"
 expect_failure mutable-exact-version "$temporary_root/Package.swift" "$repo_root/Package.resolved"

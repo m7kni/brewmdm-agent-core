@@ -11,7 +11,7 @@ guard ["test", "production"].contains(buildVariant) else {
 
 let variantSwiftSettings: [SwiftSetting] = [
     .define(buildVariant == "test" ? "BREWMDM_BUILD_VARIANT_TEST" : "BREWMDM_BUILD_VARIANT_PRODUCTION"),
-    .define("BREWMDM_PROTOCOL_REVISION_1b8999df67e7f45f3a2b829b042a6509a9a9949d"),
+    .define("BREWMDM_PROTOCOL_REVISION_\(protocolRevision)"),
 ]
 
 let package = Package(

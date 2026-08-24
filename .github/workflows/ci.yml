@@ -165,7 +165,7 @@ jobs:
           Scripts/build-linux-neutral.sh
           swift test --scratch-path "$linux_scratch" --no-parallel
           swift build --scratch-path "$linux_scratch" -c release
-          git diff --check
+          git -C "$GITHUB_WORKSPACE" diff --check
 
   gate:
     name: All platform gates

@@ -1,0 +1,5 @@
+# The self-hosted runner labels used by the BrewMDM CI pools.
+self-hosted-runner:
+  labels:
+    - arc-arm64
+    - macos-pool

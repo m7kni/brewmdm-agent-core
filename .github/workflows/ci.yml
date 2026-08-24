@@ -1,0 +1,191 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actionlint:
+    name: Workflow lint
+    runs-on: arc-arm64
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install checksum-verified actionlint
+        shell: bash
+        run: |
+          set -euo pipefail
+          actionlint_version='1.7.12'
+          actionlint_archive_name="actionlint_${actionlint_version}_linux_arm64.tar.gz"
+          actionlint_archive="$RUNNER_TEMP/$actionlint_archive_name"
+          actionlint_directory="$RUNNER_TEMP/actionlint"
+          actionlint_url="https://github.com/rhysd/actionlint/releases/download/v${actionlint_version}"
+          curl --fail --location --silent --show-error \
+            "$actionlint_url/$actionlint_archive_name" \
+            --output "$actionlint_archive"
+          printf '%s  %s\n' \
+            '325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6' \
+            "$actionlint_archive" | shasum -a 256 --check
+          mkdir -p "$actionlint_directory"
+          tar -xzf "$actionlint_archive" -C "$actionlint_directory"
+          "$actionlint_directory/actionlint" -version
+
+      - name: Lint GitHub Actions workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/actionlint/actionlint" .github/workflows/*.yml
+
+  policy:
+    name: Package policy checks
+    runs-on: arc-arm64
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run package policy mutation checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          Scripts/check-package-policy.test.sh
+          Scripts/check-build-variant-consistency.test.sh
+          git diff --check
+
+  darwin:
+    name: Darwin Swift gate
+    runs-on: macos-pool
+    timeout-minutes: 20
+    env:
+      BREWMDM_BUILD_VARIANT: production
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out immutable private protocol dependency
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: m7kni/brewmdm-protocol
+          ref: 1b8999df67e7f45f3a2b829b042a6509a9a9949d
+          fetch-depth: 0
+          path: .private-dependencies/protocol-1b8999df67e7f45f3a2b829b042a6509a9a9949d
+          ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
+          ssh-strict: true
+          persist-credentials: false
+
+      - name: Configure immutable protocol mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-1b8999df67e7f45f3a2b829b042a6509a9a9949d"
+          test "$(git -C "$protocol_root" rev-parse HEAD)" = \
+            '1b8999df67e7f45f3a2b829b042a6509a9a9949d'
+          swift package config set-mirror \
+            --original 'https://github.com/brewmdm/protocol.git' \
+            --mirror "file://$protocol_root"
+
+      - name: Record toolchain and platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          uname -m
+          test "$(uname -m)" = arm64
+          swift --version
+
+      - name: Run Darwin package gate
+        shell: bash
+        run: Scripts/check.sh
+
+  linux:
+    name: Linux Swift gate
+    runs-on: arc-arm64
+    container: swift:6.1@sha256:caaa284957e2366f9ff996ddfcc2996437324b82c6b2c44c915758bc46d30218
+    timeout-minutes: 20
+    env:
+      BREWMDM_BUILD_VARIANT: production
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check out immutable private protocol dependency
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: m7kni/brewmdm-protocol
+          ref: 1b8999df67e7f45f3a2b829b042a6509a9a9949d
+          fetch-depth: 0
+          path: .private-dependencies/protocol-1b8999df67e7f45f3a2b829b042a6509a9a9949d
+          ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
+          ssh-strict: true
+          persist-credentials: false
+
+      - name: Configure immutable protocol mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-1b8999df67e7f45f3a2b829b042a6509a9a9949d"
+          test "$(git -C "$protocol_root" rev-parse HEAD)" = \
+            '1b8999df67e7f45f3a2b829b042a6509a9a9949d'
+          swift package config set-mirror \
+            --original 'https://github.com/brewmdm/protocol.git' \
+            --mirror "file://$protocol_root"
+
+      - name: Record toolchain and platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -a
+          swift --version
+
+      - name: Run Linux package build and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          linux_scratch="$RUNNER_TEMP/linux-neutral-swiftpm"
+          export LINUX_NEUTRAL_SWIFTPM_SCRATCH="$linux_scratch"
+          Scripts/build-linux-neutral.sh
+          swift test --scratch-path "$linux_scratch" --no-parallel
+          swift build --scratch-path "$linux_scratch" -c release
+          git diff --check
+
+  gate:
+    name: All platform gates
+    runs-on: arc-arm64
+    needs:
+      - actionlint
+      - policy
+      - darwin
+      - linux
+    if: ${{ always() }}
+    timeout-minutes: 5
+    steps:
+      - name: Require every CI gate
+        env:
+          ACTIONLINT_RESULT: ${{ needs.actionlint.result }}
+          POLICY_RESULT: ${{ needs.policy.result }}
+          DARWIN_RESULT: ${{ needs.darwin.result }}
+          LINUX_RESULT: ${{ needs.linux.result }}
+        run: |
+          test "$ACTIONLINT_RESULT" = success
+          test "$POLICY_RESULT" = success
+          test "$DARWIN_RESULT" = success
+          test "$LINUX_RESULT" = success

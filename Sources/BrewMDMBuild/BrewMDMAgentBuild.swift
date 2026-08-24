@@ -2,13 +2,6 @@ public enum BrewMDMAgentBuildVariant: String, CaseIterable, Codable, Equatable, 
     case test
     case production
 
-    public var rootEligibility: String {
-        switch self {
-        case .test: "test-only"
-        case .production: "production"
-        }
-    }
-
     public var endpointUpdateVariant: EndpointUpdateVariantV1 {
         switch self {
         case .test: .test

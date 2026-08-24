@@ -4,11 +4,9 @@ import Testing
 
 @Suite("compile-time agent build variant")
 struct BrewMDMAgentBuildTests {
-    @Test("maps each variant to its closed root eligibility and product identifiers")
+    @Test("maps each variant to its endpoint-update variant and product identifiers")
     func closedMappings() {
         #expect(BrewMDMAgentBuildVariant.allCases == [.test, .production])
-        #expect(BrewMDMAgentBuildVariant.test.rootEligibility == "test-only")
-        #expect(BrewMDMAgentBuildVariant.production.rootEligibility == "production")
         #expect(BrewMDMAgentBuildVariant.test.endpointUpdateVariant == .test)
         #expect(BrewMDMAgentBuildVariant.production.endpointUpdateVariant == .production)
         #expect(BrewMDMAgentBuildVariant.test.productIdentifierPrefix == "uk.brewmdm")

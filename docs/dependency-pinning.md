@@ -65,7 +65,7 @@ no such pin or manifest exists at present; it is not permission to create one.
 
 | Repository | Core pin paths currently present | Package and release workflow paths currently present |
 | --- | --- | --- |
-| `m7kni/brewmdm-agent-core` | None | `Package.swift` and `Package.resolved`; no release workflow. |
+| `m7kni/brewmdm-agent-core` | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `Scripts/check-package-policy.sh` (+ its `.test.sh`); `Sources/BrewMDMBuild/BrewMDMAgentBuild.swift` — 15 exact-revision occurrences in 6 files at the wave-71 repin. Count live, never trust this number. | `Package.swift` and `Package.resolved`; CI exists (`.github/workflows/ci.yml`, itself carrying 8 of the pin occurrences); no release workflow. |
 | `m7kni/brewmdm-macos-agent` | None yet | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `.github/workflows/release-package.yml` |
 | `m7kni/brewmdm-linux-agent` | None | `Package.swift` absent; `Package.resolved` absent; `.github/workflows/ci.yml` absent; `.github/workflows/release-package.yml` absent. |
 

@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Mint scoped docs-sync token
         id: token
-        uses: rknightion/.github/.github/actions/broker-token@510f11ef9cd1b707ec6d48870b8c7efcd4a3be04 # v1.9.5
+        uses: rknightion/.github/.github/actions/broker-token@79a72d215e806c12876526ff30fbd524250e1bf9 # v1.17.1
         with:
           permission-set: brewmdm-docs-sync
           role: brewmdm-docs-sync-agent-core

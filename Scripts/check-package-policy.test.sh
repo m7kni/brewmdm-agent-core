@@ -45,6 +45,10 @@ expect_failure() {
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
 
+perl -0pi -e 's/\.macOS\("27\.0"\)/.macOS("26.0")/' "$temporary_root/Package.swift"
+expect_failure macos-26-platform-floor "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
 perl -0pi -e 's/6155a6dd3406dcb3832d2cc98d22af4968bdf074/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
 expect_failure changed-manifest-revision "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 

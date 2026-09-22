@@ -28,6 +28,9 @@ command -v python3 >/dev/null 2>&1 || fail 'python3 is required to validate Pack
 revision='6155a6dd3406dcb3832d2cc98d22af4968bdf074'
 url='https://github.com/brewmdm/protocol.git'
 
+count=$(grep -Fxc '        .macOS("27.0"),' "$manifest" || true)
+test "$count" -eq 1 || fail "expected exactly one '.macOS(\"27.0\")' platform floor in $manifest, found $count"
+
 count=$(grep -Fxc "let protocolRevision = \"$revision\"" "$manifest" || true)
 test "$count" -eq 1 || fail "expected exactly one line 'let protocolRevision = \"$revision\"' in $manifest, found $count"
 

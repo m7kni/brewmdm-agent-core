@@ -17,7 +17,7 @@ let variantSwiftSettings: [SwiftSetting] = [
 let package = Package(
     name: "BrewMDMAgentCore",
     platforms: [
-        .macOS("26.0"),
+        .macOS("27.0"),
     ],
     products: [
         .library(name: "BrewMDMBuild", targets: ["BrewMDMBuild"]),

@@ -10,8 +10,8 @@ any of those, it belongs in the product repo, not here.
 ## This repo has no board and no task prefix
 
 **Deliberate — Rob's decision 2026-08-21. Do not invent a prefix; a prefix is permanent and appears
-in every future commit message.** Work on this repo is tracked as `bma` on the **macos-agent** board,
-principally BMA-0031. File nothing here and initialise no Backlog board.
+in every future commit message.** Work on this repo is tracked as `bma` on the **macos-agent** board.
+File nothing here and initialise no Backlog board.
 
 ## The lockstep is three deep
 
@@ -41,17 +41,15 @@ A; the re-export migration was option B and is REJECTED — do not re-propose it
 - **The protocol dependency URL is `https://github.com/brewmdm/protocol.git` — the pre-rename org
   path.** It resolves via GitHub's owner redirect, so it works and fails silently rather than
   loudly. `macos-agent/Package.swift` carries the identical URL. **Do not "fix" it here alone** —
-  a SwiftPM URL change alters resolved package identity, so it is a coordinated BMA-0031 change
+  a SwiftPM URL change alters resolved package identity, so it is a coordinated change
   across both manifests and both `Package.resolved` files, or it is nothing.
 - **`BREWMDM_BUILD_VARIANT` must be `test` or `production`**; the manifest `fatalError`s otherwise,
   which surfaces as a manifest-parse failure rather than a readable message.
-- **Tags are the release surface and there are no GitHub Releases.** `v0.1.0` is a git tag on the
-  extraction commit. Never tag a seed or document-only commit.
-- **CI does not exist in this repo yet.** It is scoped to BMA-0031 and is parked with it. This repo
-  is currently validated only as a checked-out dependency of macos-agent's CI, which asserts the
-  full 40-char SHA and never the movable tag. Absence of `.github/` here is expected, not an
-  oversight to correct.
-- **`.gitignore` covers only `.build/` and `.swiftpm/`.** The codex-sync hook mirrors `codex/` and
+- **Tags are the release surface and there are no GitHub Releases.** Never tag a seed or document-only
+  commit.
+- **CI is `.github/workflows/ci.yml`.** macos-agent's CI additionally checks this repo out and asserts
+  the full 40-char SHA, never the movable tag.
+- **`.gitignore` does not cover `codex/` or `docs/superpowers/`.** The codex-sync hook mirrors `codex/` and
   `docs/superpowers/` only when they are gitignored, and warns rather than syncing when they are
   not. Add them before either directory appears.
 

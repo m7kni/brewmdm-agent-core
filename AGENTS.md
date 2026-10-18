@@ -30,14 +30,13 @@ A; the re-export migration was option B and is REJECTED — do not re-propose it
 
 ## Traps
 
-- **A repin touches exactly two files: `Package.swift` and `Scripts/check-package-policy.sh`.**
-  `let protocolRevision` is the single source of truth in the manifest — the compiled-revision
-  define interpolates it (`BREWMDM_PROTOCOL_REVISION_\(protocolRevision)`), and
-  `Sources/BrewMDMBuild/BrewMDMAgentBuild.swift`'s `#else #error` rejects a literal that drifts from
-  it. **Never retype the SHA into the define**; `check-package-policy.sh` fails the build if you do,
-  and three negative fixtures in its `.test.sh` hold that guard honest. The policy script hardcodes
-  the expected revision deliberately, so it is the second file a repin must update — and the one
-  that makes forgetting the first impossible.
+- **Count live pin sites before every repin.** Update the manifest, resolved lock,
+  compiled-revision selector, policy assertions and negative fixtures, and immutable CI
+  checkouts together. The former two-file instruction missed required checked-in pins;
+  the package-policy gate rejects that partial repin. Keep `let protocolRevision` as the
+  manifest authority and interpolate the compiled define; never retype its SHA there.
+  Preserve canonical `protocol` identity in the resolved lock. Run both policy fixture
+  suites as well as the full gate.
 - **The protocol dependency URL is `https://github.com/brewmdm/protocol.git` — the pre-rename org
   path.** It resolves via GitHub's owner redirect, so it works and fails silently rather than
   loudly. `macos-agent/Package.swift` carries the identical URL. **Do not "fix" it here alone** —

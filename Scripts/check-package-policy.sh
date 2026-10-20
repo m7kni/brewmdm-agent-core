@@ -25,7 +25,7 @@ test -f "$manifest" || fail "manifest not found: $manifest"
 test -f "$resolved" || fail "resolved file not found: $resolved"
 command -v python3 >/dev/null 2>&1 || fail 'python3 is required to validate Package.resolved'
 
-revision='c9b7197eae7b3e1a0170df5dd274e1e2744b3537'
+revision='794fe759eb07a2cc95514a7c29c696aec84e4652'
 url='https://github.com/brewmdm/protocol.git'
 
 count=$(grep -Fxc '        .macOS("27.0"),' "$manifest" || true)

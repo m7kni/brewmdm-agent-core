@@ -83,9 +83,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
-          ref: 794fe759eb07a2cc95514a7c29c696aec84e4652
+          ref: 7e3224ba0713e32e55981de3d0d8649557a0efbe
           fetch-depth: 0
-          path: .private-dependencies/protocol-794fe759eb07a2cc95514a7c29c696aec84e4652
+          path: .private-dependencies/protocol-7e3224ba0713e32e55981de3d0d8649557a0efbe
           ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
           ssh-strict: true
           persist-credentials: false
@@ -94,9 +94,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-794fe759eb07a2cc95514a7c29c696aec84e4652"
+          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-7e3224ba0713e32e55981de3d0d8649557a0efbe"
           test "$(git -C "$protocol_root" rev-parse HEAD)" = \
-            '794fe759eb07a2cc95514a7c29c696aec84e4652'
+            '7e3224ba0713e32e55981de3d0d8649557a0efbe'
           swift package config set-mirror \
             --original 'https://github.com/brewmdm/protocol.git' \
             --mirror "file://$protocol_root"
@@ -131,9 +131,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
-          ref: 794fe759eb07a2cc95514a7c29c696aec84e4652
+          ref: 7e3224ba0713e32e55981de3d0d8649557a0efbe
           fetch-depth: 0
-          path: .private-dependencies/protocol-794fe759eb07a2cc95514a7c29c696aec84e4652
+          path: .private-dependencies/protocol-7e3224ba0713e32e55981de3d0d8649557a0efbe
           ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
           ssh-strict: true
           persist-credentials: false
@@ -142,9 +142,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-794fe759eb07a2cc95514a7c29c696aec84e4652"
+          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-7e3224ba0713e32e55981de3d0d8649557a0efbe"
           test "$(git -C "$protocol_root" rev-parse HEAD)" = \
-            '794fe759eb07a2cc95514a7c29c696aec84e4652'
+            '7e3224ba0713e32e55981de3d0d8649557a0efbe'
           swift package config set-mirror \
             --original 'https://github.com/brewmdm/protocol.git' \
             --mirror "file://$protocol_root"

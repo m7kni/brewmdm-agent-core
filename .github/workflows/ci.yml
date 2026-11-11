@@ -166,8 +166,10 @@ jobs:
           swift test --scratch-path "$linux_scratch" --no-parallel
           swift build --scratch-path "$linux_scratch" -c release
 
+  # The fleet's gated ruleset requires a check named ci-success, so this
+  # aggregator reports under that name.
   gate:
-    name: All platform gates
+    name: ci-success
     runs-on: arc-arm64
     needs:
       - actionlint

@@ -37,3 +37,5 @@ This package does not own signing, packaging, notarisation, launch services,
 Keychain access, or XPC. Those are product concerns. The core accepts captured
 bytes and returns protocol-facing values; callers own the surrounding device
 and transport boundaries.
+
+<!-- Disposable CI path-routing proof. -->

@@ -53,11 +53,14 @@ jobs:
     name: Package policy checks
     runs-on: arc-arm64
     timeout-minutes: 5
+    outputs:
+      skip-darwin: ${{ steps.paths.outputs.skip-darwin }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
       - name: Run package policy mutation checks
         shell: bash
@@ -67,8 +70,22 @@ jobs:
           Scripts/check-build-variant-consistency.test.sh
           git diff --check
 
+      - name: Classify pull request paths for Darwin
+        id: paths
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -I Scripts/classify-darwin-paths.py
+
   darwin:
     name: Darwin Swift gate
+    needs: policy
+    if: >-
+      ${{
+        !cancelled() && (github.event_name != 'pull_request' ||
+          needs.policy.result != 'success' || needs.policy.outputs.skip-darwin != 'true')
+      }}
     runs-on: macos-pool
     timeout-minutes: 20
     env:
@@ -184,9 +201,13 @@ jobs:
           ACTIONLINT_RESULT: ${{ needs.actionlint.result }}
           POLICY_RESULT: ${{ needs.policy.result }}
           DARWIN_RESULT: ${{ needs.darwin.result }}
+          DARWIN_SKIP: ${{ github.event_name == 'pull_request' && needs.policy.outputs.skip-darwin == 'true' }}
           LINUX_RESULT: ${{ needs.linux.result }}
         run: |
           test "$ACTIONLINT_RESULT" = success
           test "$POLICY_RESULT" = success
-          test "$DARWIN_RESULT" = success
           test "$LINUX_RESULT" = success
+          case "$DARWIN_RESULT:$DARWIN_SKIP" in
+            success:*|skipped:true) ;;
+            *) echo "Darwin gate did not pass ($DARWIN_RESULT)" >&2; exit 1 ;;
+          esac

@@ -1,0 +1,50 @@
+"""Recognize pull requests that change only the package's prose documents."""
+
+import os
+import re
+import subprocess
+
+
+PROSE = {b"docs/architecture.md", b"docs/dependency-pinning.md", b"docs/index.md"}
+COMMIT = re.compile(r"[0-9a-f]{40}")
+REGULAR_CHANGE = re.compile(rb":(?:000000|100644) (?:000000|100644) [0-9a-f]+ [0-9a-f]+ [ADM]")
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
+
+
+def prose_only(base, head):
+    if not COMMIT.fullmatch(base) or not COMMIT.fullmatch(head):
+        return False
+    if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+        return False
+
+    merge_base = git("merge-base", "--all", base, head).decode("ascii").strip()
+    if not COMMIT.fullmatch(merge_base):
+        return False
+
+    changes = git(
+        "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
+        "--no-relative", "--ignore-submodules=none", merge_base, head, "--",
+    ).split(b"\0")
+    if len(changes) < 3 or changes.pop() or len(changes) % 2:
+        return False
+    return all(
+        path in PROSE and REGULAR_CHANGE.fullmatch(record)
+        for record, path in zip(changes[::2], changes[1::2])
+    )
+
+
+if __name__ == "__main__":
+    try:
+        skip_darwin = prose_only(os.getenv("BASE_SHA", ""), os.getenv("HEAD_SHA", ""))
+    except (OSError, subprocess.CalledProcessError, UnicodeError):
+        skip_darwin = False
+
+    if skip_darwin:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print("skip-darwin=true", file=output)
+        print("The complete pull request diff changes only approved prose documents.")
+    else:
+        print("The Darwin gate is required for this pull request.")

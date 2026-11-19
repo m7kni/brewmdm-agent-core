@@ -24,30 +24,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install checksum-verified actionlint
+      # actionlint is baked into the arc-arm64 runner image by m7kni/ci-tools.
+      # Assert the pin rather than installing a second copy; a workflow that
+      # reinstalls a runner-image tool makes the image's pin a lie.
+      - name: Verify runner-image tooling
         shell: bash
+        env:
+          ACTIONLINT_VERSION: "v1.7.12"
         run: |
           set -euo pipefail
-          actionlint_version='1.7.12'
-          actionlint_archive_name="actionlint_${actionlint_version}_linux_arm64.tar.gz"
-          actionlint_archive="$RUNNER_TEMP/$actionlint_archive_name"
-          actionlint_directory="$RUNNER_TEMP/actionlint"
-          actionlint_url="https://github.com/rhysd/actionlint/releases/download/v${actionlint_version}"
-          curl --fail --location --silent --show-error \
-            "$actionlint_url/$actionlint_archive_name" \
-            --output "$actionlint_archive"
-          printf '%s  %s\n' \
-            '325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6' \
-            "$actionlint_archive" | shasum -a 256 --check
-          mkdir -p "$actionlint_directory"
-          tar -xzf "$actionlint_archive" -C "$actionlint_directory"
-          "$actionlint_directory/actionlint" -version
+          if ! command -v actionlint >/dev/null 2>&1; then
+            echo "::error::actionlint is not on PATH; arc-arm64 runner tooling is owned by m7kni/ci-tools."
+            exit 1
+          fi
+          have="$(actionlint -version | head -1)"
+          if [ "$have" != "$ACTIONLINT_VERSION" ]; then
+            echo "::error::runner image carries actionlint ${have}; expected ${ACTIONLINT_VERSION}. Update the m7kni/ci-tools runner image or this assertion together."
+            exit 1
+          fi
 
       - name: Lint GitHub Actions workflows
         shell: bash
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/actionlint/actionlint" .github/workflows/*.yml
+          actionlint .github/workflows/*.yml
 
   policy:
     name: Package policy checks

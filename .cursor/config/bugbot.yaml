@@ -1,0 +1,18 @@
+version: 1
+triggers:
+  drafts: false
+  frequency: everyPush
+review:
+  effort: smart
+  smartPrompt: >-
+    Use high effort for changes to Package.swift, Package.resolved,
+    Sources/BrewMDMBuild/, Sources/BrewMDMInventoryCore/, Scripts/, or
+    workflow checks that affect immutable pins, build variant identity,
+    bounded input, deterministic inventory or platform neutrality.
+    Use low effort for documentation, backlog or tracker-only changes
+    that preserve executable policy. Use default effort otherwise.
+  incremental: true
+prSummary:
+  mode: comment
+autofix:
+  mode: disabled

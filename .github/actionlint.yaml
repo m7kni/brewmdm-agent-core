@@ -2,4 +2,7 @@
 self-hosted-runner:
   labels:
     - arc-arm64
+    # The own-hardware runner VM (brewmdm-ci-1, x86_64). Runner group brewmdm-dagger; see
+    # m7kni/brewmdm-environments hosts/brewmdm-ci/README.md.
+    - brewmdm-dagger
     - macos-pool

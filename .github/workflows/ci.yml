@@ -134,7 +134,7 @@ jobs:
   linux:
     name: Linux Swift gate
     runs-on: arc-arm64
-    container: swift:6.4@sha256:a2fb19cb94b4305f77a521a7c1b80a772070f8b75241bc6ae21bdf86ee49b81d
+    container: public.ecr.aws/docker/library/swift:6.4@sha256:a2fb19cb94b4305f77a521a7c1b80a772070f8b75241bc6ae21bdf86ee49b81d
     timeout-minutes: 20
     env:
       BREWMDM_BUILD_VARIANT: production

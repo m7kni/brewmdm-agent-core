@@ -6,3 +6,5 @@ self-hosted-runner:
     # m7kni/brewmdm-environments hosts/brewmdm-ci/README.md.
     - brewmdm-dagger
     - macos-pool
+    # The Zoomies runner fleet (x86_64, runner group zoomies-private); see m7kni/ci-fleet.
+    - ci-fleet-x64

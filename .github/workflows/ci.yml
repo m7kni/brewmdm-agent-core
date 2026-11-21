@@ -13,15 +13,13 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The two short jobs and the aggregate run on the own-hardware runner (label brewmdm-dagger, an
-# x86_64 host with eight slots that share one /tmp). The Swift jobs stay where they are: the Darwin
-# gate needs macOS, and the Linux gate runs an image pinned by digest that exists for arm64 only.
-# FALLBACK: set the repository variable CI_FAST_RUNNER to arc-arm64 and the moved jobs run on the
-# ARC scale set again, with no pull request. Every step works on both and assumes no architecture.
+# The two short jobs and the aggregate run on the ci-fleet-x64 runners (Linux x86_64, ephemeral, one
+# job per runner; see m7kni/ci-fleet). The Swift jobs stay where they are: the Darwin gate needs
+# macOS, and the Linux gate runs an image pinned by digest that exists for arm64 only.
 jobs:
   actionlint:
     name: Workflow lint
-    runs-on: ${{ vars.CI_FAST_RUNNER || 'brewmdm-dagger' }}
+    runs-on: ci-fleet-x64
     timeout-minutes: 5
     steps:
       - name: Check out repository
@@ -29,31 +27,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Use a temporary directory of this job's own
-        shell: bash
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-
-      # actionlint is baked into the arc-arm64 runner image by m7kni/ci-tools.
-      # Assert the pin rather than installing a second copy; a workflow that
-      # reinstalls a runner-image tool makes the image's pin a lie. The
-      # own-hardware host has no copy, so there the pinned version is built once
-      # into the host cache (for the host's own architecture) and reused; the
-      # version on PATH must be the pin either way.
+      # actionlint is baked into the runner image by m7kni/ci-tools. Assert the pin rather than
+      # installing a second copy; a workflow that reinstalls a runner-image tool makes the image's pin
+      # a lie.
       - name: Verify runner-image tooling
         shell: bash
         env:
           ACTIONLINT_VERSION: "v1.7.12"
         run: |
           set -euo pipefail
-          if ! command -v actionlint >/dev/null 2>&1 && [ -d /opt/brewmdm-ci/cache ]; then
-            command -v go >/dev/null 2>&1 || { echo "::error::go is missing from the own-hardware host, so actionlint cannot be built into its cache."; exit 1; }
-            d="/opt/brewmdm-ci/cache/bin/actionlint-${ACTIONLINT_VERSION}"
-            [ -x "$d/actionlint" ] || GOBIN="$d" GOCACHE=/opt/brewmdm-ci/cache/go-build GOMODCACHE=/opt/brewmdm-ci/cache/go-mod CGO_ENABLED=0 go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
-            echo "$d" >> "$GITHUB_PATH"
-            PATH="$d:$PATH"
-          fi
           if ! command -v actionlint >/dev/null 2>&1; then
-            echo "::error::actionlint is not on PATH; arc-arm64 runner tooling is owned by m7kni/ci-tools."
+            echo "::error::actionlint is not on PATH; runner tooling is owned by m7kni/ci-tools."
             exit 1
           fi
           have="$(actionlint -version | head -1)"
@@ -78,7 +62,7 @@ jobs:
 
   policy:
     name: Package policy checks
-    runs-on: ${{ vars.CI_FAST_RUNNER || 'brewmdm-dagger' }}
+    runs-on: ci-fleet-x64
     timeout-minutes: 5
     outputs:
       skip-darwin: ${{ steps.paths.outputs.skip-darwin }}
@@ -88,10 +72,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
-
-      - name: Use a temporary directory of this job's own
-        shell: bash
-        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
       - name: Verify python3 is present
         shell: bash
@@ -222,7 +202,7 @@ jobs:
   # aggregator reports under that name.
   gate:
     name: ci-success
-    runs-on: ${{ vars.CI_FAST_RUNNER || 'brewmdm-dagger' }}
+    runs-on: ci-fleet-x64
     needs:
       - actionlint
       - policy

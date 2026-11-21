@@ -202,7 +202,7 @@ jobs:
   # aggregator reports under that name.
   gate:
     name: ci-success
-    runs-on: ci-fleet-x64
+    runs-on: ci-fleet-x64-small
     needs:
       - actionlint
       - policy

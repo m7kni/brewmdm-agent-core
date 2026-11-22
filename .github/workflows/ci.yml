@@ -148,7 +148,8 @@ jobs:
 
   linux:
     name: Linux Swift gate
-    runs-on: arc-arm64
+    # The Swift image below exists for arm64 only: the fleet's arm64 pool (m7kni/ci-fleet).
+    runs-on: ci-fleet-arm64
     container: public.ecr.aws/docker/library/swift:6.4@sha256:a2fb19cb94b4305f77a521a7c1b80a772070f8b75241bc6ae21bdf86ee49b81d
     timeout-minutes: 20
     env:

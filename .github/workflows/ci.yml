@@ -148,11 +148,15 @@ jobs:
 
   linux:
     name: Linux Swift gate
-    runs-on: arc-arm64
-    container: public.ecr.aws/docker/library/swift:6.4@sha256:a2fb19cb94b4305f77a521a7c1b80a772070f8b75241bc6ae21bdf86ee49b81d
+    # The Swift image below exists for arm64 only: the fleet's arm64 pool (m7kni/ci-fleet). The
+    # fleet's runners share the host's Docker daemon, so this is not a `container:` job (the daemon
+    # would mount the runner's paths from the host): the workspace streams into the pinned image
+    # over stdin and the gate runs there.
+    runs-on: ci-fleet-arm64
     timeout-minutes: 20
     env:
       BREWMDM_BUILD_VARIANT: production
+      SWIFT_IMAGE: public.ecr.aws/docker/library/swift:6.4@sha256:a2fb19cb94b4305f77a521a7c1b80a772070f8b75241bc6ae21bdf86ee49b81d
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -170,33 +174,29 @@ jobs:
           ssh-strict: true
           persist-credentials: false
 
-      - name: Configure immutable protocol mirror
+      - name: Verify the protocol pin
         shell: bash
         run: |
           set -euo pipefail
-          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-00ab15feba45a19d0db06e90c150503fd0113ec4"
-          test "$(git -C "$protocol_root" rev-parse HEAD)" = \
+          test "$(git -C ".private-dependencies/protocol-00ab15feba45a19d0db06e90c150503fd0113ec4" rev-parse HEAD)" = \
             '00ab15feba45a19d0db06e90c150503fd0113ec4'
-          swift package config set-mirror \
-            --original 'https://github.com/brewmdm/protocol.git' \
-            --mirror "file://$protocol_root"
 
-      - name: Record toolchain and platform
+      - name: Run Linux package build and tests in the pinned Swift image
         shell: bash
         run: |
           set -euo pipefail
-          uname -a
-          swift --version
-
-      - name: Run Linux package build and tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          linux_scratch="$RUNNER_TEMP/linux-neutral-swiftpm"
-          export LINUX_NEUTRAL_SWIFTPM_SCRATCH="$linux_scratch"
-          Scripts/build-linux-neutral.sh
-          swift test --scratch-path "$linux_scratch" --no-parallel
-          swift build --scratch-path "$linux_scratch" -c release
+          tar -cf - . | docker run --rm -i -e BREWMDM_BUILD_VARIANT "$SWIFT_IMAGE" bash -c '
+            set -euo pipefail
+            mkdir -p /src && tar -xf - -C /src && cd /src
+            swift package config set-mirror \
+              --original "https://github.com/brewmdm/protocol.git" \
+              --mirror "file:///src/.private-dependencies/protocol-00ab15feba45a19d0db06e90c150503fd0113ec4"
+            uname -a
+            swift --version
+            export LINUX_NEUTRAL_SWIFTPM_SCRATCH=/tmp/linux-neutral-swiftpm
+            Scripts/build-linux-neutral.sh
+            swift test --scratch-path "$LINUX_NEUTRAL_SWIFTPM_SCRATCH" --no-parallel
+            swift build --scratch-path "$LINUX_NEUTRAL_SWIFTPM_SCRATCH" -c release'
 
   # The fleet's gated ruleset requires a check named ci-success, so this
   # aggregator reports under that name.

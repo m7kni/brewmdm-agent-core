@@ -1,9 +1,8 @@
 # Shared agent-core dependency pinning
 
 Status: extraction-release contract. This document freezes the dependency
-relationship and selects `v0.1.1` as the first immutable core coordinate that
-products may consume. The tag is published only after the extraction package
-passes its gate.
+relationship and the rule by which a product selects an immutable core tag. It
+does not name the tag a product currently selects; read the product's manifest.
 
 ## Settled lockstep
 
@@ -36,10 +35,13 @@ path is inferred from this document.
 
 ## First immutable release boundary
 
-The first consumable core release is `v0.1.1`. It is tagged on a commit that
-carries the extraction, never on the seed/document-only commit. That release
-embeds the pinned protocol revision and is the sole core coordinate products may
-select for this initial extraction.
+The first consumable core release was `v0.1.1`. It was tagged on a commit that
+carried the extraction, never on the seed/document-only commit.
+
+The selection rule: a product selects an immutable core tag whose embedded
+protocol revision equals the product's own direct protocol pin, and never
+`v0.1.0`. Compare the tag's embedded revision with the product pin before
+selecting it; list the available tags with `git tag -l` in this repository.
 
 **`v0.1.0` is superseded and must not be selected by any product — Rob,
 2026-08-23.** It remains published and immutable at `9b9acf8`; it is not
@@ -58,8 +60,9 @@ and validates that the two revisions are equal.
 
 ## Read-only path inventory
 
-The following inventory was captured from the current checkouts. “None” means
-no such pin or manifest exists at present; it is not permission to create one.
+This inventory is a dated snapshot of the checkouts when it was last edited.
+Recount the counts and rows live before relying on them. “None” and “absent”
+mean no such pin or manifest existed then; they are not permission to create one.
 
 ### Core pins and package/release manifests
 
@@ -67,7 +70,7 @@ no such pin or manifest exists at present; it is not permission to create one.
 | --- | --- | --- |
 | `m7kni/brewmdm-agent-core` | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `Scripts/check-package-policy.sh` (+ its `.test.sh`); `Sources/BrewMDMBuild/BrewMDMAgentBuild.swift` — 15 exact-revision occurrences in 6 files at the wave-71 repin. Count live, never trust this number. | `Package.swift` and `Package.resolved`; CI exists (`.github/workflows/ci.yml`, itself carrying 8 of the pin occurrences); no release workflow. |
 | `m7kni/brewmdm-macos-agent` | `Package.swift` (tag, not revision); `Package.resolved`; `.github/workflows/ci.yml` (three agent-core checkouts, 17 occurrences); `.github/workflows/release-package.yml` (5); `Scripts/check-ci-policy.sh` (+ its `.test.sh`); `Scripts/check-release-workflow-policy.sh` (+ its `.test.sh`). 27 exact-revision occurrences in 7 files at the v0.1.6 repin. Count live, never trust this number. **A manifest-only repin leaves the packaging gate red**: CI resolves the manifest's revision and then finds no checkout at it, and only that job fails. After any repin, grep the previous revision across the checkout excluding `backlog/**` and `docs/history/**`; the count must be zero before the commit. | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `.github/workflows/release-package.yml` |
-| `m7kni/brewmdm-linux-agent` | None | `Package.swift` absent; `Package.resolved` absent; `.github/workflows/ci.yml` absent; `.github/workflows/release-package.yml` absent. |
+| `m7kni/brewmdm-linux-agent` | `Package.swift` (selects a core tag); `Package.resolved`. | `Package.swift`, `Package.resolved` and `.github/workflows/ci.yml` present; `.github/workflows/release-package.yml` absent. |
 
 ### Existing direct protocol-revision references in macOS-agent
 
@@ -98,13 +101,10 @@ The remaining paths are policy, test, source, README, or architecture
 references that must remain internally consistent if a later authorized
 repin changes the protocol revision.
 
-There are currently no direct protocol-revision pin paths in the agent-core
-seed or Linux-agent checkout.
-
 ## Scope boundary
 
 This record does not remove product-to-protocol dependencies, introduce a
-re-export API, select a core tag/version, create package manifests, alter
+re-export API, create package manifests, alter
 signing or packaging, edit Linux-agent, dispatch a workflow, or perform any
 external mutation. Those actions resume only after an immutable core release
 and publication authority exist.

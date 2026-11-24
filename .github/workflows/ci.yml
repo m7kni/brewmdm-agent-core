@@ -148,7 +148,13 @@ jobs:
 
       - name: Run Darwin package gate
         shell: bash
-        run: Scripts/check.sh
+        run: |
+          set -euo pipefail
+          # Runner slots can share TMPDIR. Keep both SwiftPM scratch paths private to this job.
+          swiftpm_root="$(mktemp -d "${RUNNER_TEMP:?}/agent-core-swiftpm.XXXXXX")"
+          export LINUX_NEUTRAL_SWIFTPM_SCRATCH="$swiftpm_root/linux-neutral"
+          export BREWMDM_SWIFTPM_SCRATCH_PATH="$swiftpm_root/package"
+          Scripts/check.sh
 
   linux:
     name: Linux Swift gate (${{ matrix.variant }})

@@ -37,20 +37,3 @@ release it selects; a mismatch compiles fine and drifts silently. Re-exporting p
 `Scripts/check.sh` is the gate. When changing what the package-policy or build-variant-consistency
 scripts assert, run their `.test.sh` too, or a weakened policy passes itself. Run both policy fixture
 suites on a repin.
-
-## Cursor Cloud specific instructions
-
-The shared Linux image includes the tools for these offline checks. The two library products need
-no startup service or preview.
-
-```sh
-actionlint .github/workflows/*.yml &&
-  Scripts/check-package-policy.test.sh &&
-  Scripts/check-build-variant-consistency.test.sh &&
-  git diff --check
-```
-
-Run `BREWMDM_BUILD_VARIANT=production Scripts/check.sh` in an authorized environment with Swift
-6.4 and the exact private protocol revision from `Package.resolved` available through the immutable
-SwiftPM Git mirror used in CI. The Cursor environment prepares the offline policy and workflow
-checks. Hosted CI runs the Linux Swift build and tests and the Darwin gate on its Apple Silicon pool.

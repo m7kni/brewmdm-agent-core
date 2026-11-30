@@ -19,12 +19,15 @@ device-facing integration around them.
 
 ## Consumers
 
-The macOS agent consumes both library products as an immutable package. The
-dependency contract reserves the same shared core for the future Linux agent v2
-programme; that repository is not an implemented or released product. Neither
-product hosts a copy of these modules. The direct protocol pin in each product
-remains part of the lockstep and must equal the protocol revision embedded in
-the selected core coordinate.
+The macOS agent source consumes both libraries from an immutable core tag.
+The Linux agent bootstrap manifest pins the same package, but declares no
+executable target. A package pin or a passing Linux core build does not mean
+that a Linux agent has shipped.
+
+Neither consumer should copy these modules or use a local path dependency.
+Each consumer's direct protocol revision must match the one embedded in its
+selected core tag. Consumers do not need to select the same core tag as each
+other.
 
 Read [the architecture and usage guide](architecture.md) for the module
 boundaries and call shapes. The [dependency-pinning contract](dependency-pinning.md)
@@ -34,6 +37,6 @@ lockstep.
 ## Scope boundary
 
 This package does not own signing, packaging, notarisation, launch services,
-Keychain access, or XPC. Those are product concerns. The core accepts captured
-bytes and returns protocol-facing values; callers own the surrounding device
-and transport boundaries.
+Keychain access, or XPC. Those are product concerns. The inventory library
+accepts captured bytes and returns protocol-facing values; callers own the
+surrounding device and transport boundaries.

@@ -18,25 +18,21 @@ The order is also the repin ownership order:
 2. The agent-core owner repins `m7kni/brewmdm-agent-core` to that exact
    protocol revision, validates the core, and publishes an immutable core
    release. That release embeds the protocol revision it was built against.
-3. The macOS-agent owner and the future Linux-agent owner each repin their
-   product to the selected immutable agent-core release. Each product also
-   retains its direct protocol pin for imports that are not supplied by the
-   core. That direct protocol pin must equal the protocol revision embedded in
-   the selected core release.
+3. Each consumer selects an immutable core tag and retains its own direct
+   protocol pin. The direct pin must equal `protocolRevision` in the selected
+   tag's `Package.swift`, not in the core's main branch.
 
-The two product repins are independent consumers of the same immutable core
-release. A product must not select a core release and a different direct
-protocol revision. A protocol change therefore proceeds through the complete
-order above before either product release is repinned.
-
-The Linux-agent relationship is recorded here for its future bootstrap only.
-Linux-agent is not edited by this lane, and no Linux-agent package or release
-path is inferred from this document.
+Consumers may move at different times and select different tags. For example,
+if macOS moves to a newer core tag, the Linux bootstrap can stay on its
+existing tag and matching protocol revision. This is a dependency rule, not a
+claim about released Linux agent support.
 
 ## First immutable release boundary
 
-The first consumable core release was `v0.1.1`. It was tagged on a commit that
-carried the extraction, never on the seed/document-only commit.
+The first consumable core tag was `v0.1.1`. It points to a documentation
+commit that already includes the extraction and compiled-revision fix in its
+history. It is a historical coordinate, not a precedent for cutting a tag
+for a documentation-only change.
 
 The selection rule: a product selects an immutable core tag whose embedded
 protocol revision equals the product's own direct protocol pin, and never
@@ -72,12 +68,12 @@ mean no such pin or manifest existed then; they are not permission to create one
 | `m7kni/brewmdm-macos-agent` | `Package.swift` (tag, not revision); `Package.resolved`; `.github/workflows/ci.yml` (three agent-core checkouts, 17 occurrences); `.github/workflows/release-package.yml` (5); `Scripts/check-ci-policy.sh` (+ its `.test.sh`); `Scripts/check-release-workflow-policy.sh` (+ its `.test.sh`). 27 exact-revision occurrences in 7 files at the v0.1.6 repin. Count live, never trust this number. **A manifest-only repin leaves the packaging gate red**: CI resolves the manifest's revision and then finds no checkout at it, and only that job fails. After any repin, grep the previous revision across the whole checkout; the count must be zero before the commit. | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `.github/workflows/release-package.yml` |
 | `m7kni/brewmdm-linux-agent` | `Package.swift` (selects a core tag); `Package.resolved`. | `Package.swift`, `Package.resolved` and `.github/workflows/ci.yml` present; `.github/workflows/release-package.yml` absent. |
 
-### Existing direct protocol-revision references in macOS-agent
+### Historical direct protocol-revision references in macOS-agent
 
-The current protocol revision is identified below only by short prefix
-`1b8999d`. The required case-insensitive, hidden-file count from the macOS
-agent checkout is 42 occurrences in these 14 paths, across the
-whole checkout:
+The protocol pin in this snapshot had the short prefix `1b8999d`. The 42
+occurrences below illustrate how far a repin can reach. These counts are not
+current; search for the full previous revision across tracked files,
+including dot-directories, before editing and again before committing.
 
 | Path | Occurrences | Current role |
 | --- | ---: | --- |
@@ -101,10 +97,24 @@ The remaining paths are policy, test, source, README, or architecture
 references that must remain internally consistent if a later authorized
 repin changes the protocol revision.
 
-## Scope boundary
+## Verify a consumer's pins
 
-This record does not remove product-to-protocol dependencies, introduce a
-re-export API, create package manifests, alter
-signing or packaging, edit Linux-agent, dispatch a workflow, or perform any
-external mutation. Those actions resume only after an immutable core release
-and publication authority exist.
+1. Read the consumer's selected core tag and direct protocol revision in its
+   `Package.swift`. Use the actual checkout being verified, not the newest
+   available tag.
+2. In the core repository, use `git rev-parse "$tag^{commit}"` and
+   `git show "$tag:Package.swift"` with that tag. Compare the commit with the
+   consumer's resolved core revision, and the tag's `protocolRevision` with
+   the consumer's direct protocol revision.
+3. Confirm the consumer's `Package.resolved` records the same protocol
+   revision with identity `protocol`. Keep the legacy protocol URL unchanged
+   in a repin; changing it independently changes SwiftPM package identity.
+   Where CI checks out the core or protocol separately, check the full
+   commit SHA there too.
+
+When repinning the core itself, update the lockfile, compiled-revision
+selector, CI checkout and assertions, and policy checks and their negative
+fixtures together. The manifest define must still interpolate
+`protocolRevision`, not a duplicate SHA. See the
+[build and test entry points](architecture.md#build-and-test-entry-points)
+for the gate and its policy fixture suites.

@@ -16,9 +16,11 @@ manifest value, so build identity and the dependency pin travel together.
 
 `BrewMDMAgentBuildVariant` has exactly two cases: `test` and `production`.
 The package selects the case through `BREWMDM_BUILD_VARIANT`, defaulting to
-`production` when the environment variable is absent. Each case maps to an
-endpoint-update variant, root-eligibility value, product identifier prefix,
-installer package identifier, and suffixed package version.
+`production` when the environment variable is absent. Any other value,
+including an empty string, fails manifest evaluation. Each case maps to an
+endpoint-update variant, a product identifier prefix, an installer package
+identifier and a suffixed package version. Privilege decisions belong to
+product code.
 
 `BrewMDMAgentBuild` exposes the selected `variant` and the
 `compiledProtocolRevision`. The compile-time guards in the source reject a
@@ -60,7 +62,7 @@ The main entry points are:
 | --- | --- |
 | `decodeAndProject(_:)` | Installed formula and cask content in the protocol's V1 model. |
 | `decodeCatalogueMetadata(_:)` | Endpoint-owned catalogue presentation metadata and target availability derived from captured local info data. |
-| `decodeFormulaLicenceMetadata(_:)` | Formula-only identity and licence metadata, in canonical identity order. |
+| `decodeFormulaLicenceMetadata(_:)` | Formula-only identity and licence metadata. Rejects casks and input that is not already in canonical identity order. |
 | `decodeOutdatedAndProject(_:installed:)` | Outdated formula and cask projection correlated to the installed identities. |
 | `parseVersions(_:)` | Validated source-version values from captured version output. |
 
@@ -89,6 +91,21 @@ perform installation, signing, packaging, notarisation, process supervision,
 or transport. Keeping those concerns outside these targets lets both agent
 products consume the same protocol-facing behavior while retaining their own
 platform and deployment boundaries.
+
+## Build and test entry points
+
+`Scripts/check.sh` is the package gate. It runs the package-policy and
+build-variant consistency fixture suites, builds the targets listed in
+`Scripts/linux-neutral-targets.txt`, runs the Swift test suite and builds the
+release configuration. The target build runs on the current host - running
+it on macOS does not prove that those targets compile on Linux.
+
+`BrewMDMBuildTests` covers build identity and shim asset constants.
+`BrewMDMInventoryCoreTests` covers source validation, inventory projection
+and the protocol golden content hash. The hosted workflow checks both build
+variants on arm64 Linux and, when required, arm64 macOS. For pull requests
+changing only approved prose files, CI can omit the macOS matrix; the Linux
+matrix and policy checks still run. `ci-success` reports the combined result.
 
 See [dependency pinning](dependency-pinning.md) before changing the protocol
 or core relationship.

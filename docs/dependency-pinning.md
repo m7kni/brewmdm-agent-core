@@ -69,15 +69,15 @@ mean no such pin or manifest existed then; they are not permission to create one
 | Repository | Core pin paths currently present | Package and release workflow paths currently present |
 | --- | --- | --- |
 | `m7kni/brewmdm-agent-core` | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `Scripts/check-package-policy.sh` (+ its `.test.sh`); `Sources/BrewMDMBuild/BrewMDMAgentBuild.swift` — 15 exact-revision occurrences in 6 files at the wave-71 repin. Count live, never trust this number. | `Package.swift` and `Package.resolved`; CI exists (`.github/workflows/ci.yml`, itself carrying 8 of the pin occurrences); no release workflow. |
-| `m7kni/brewmdm-macos-agent` | `Package.swift` (tag, not revision); `Package.resolved`; `.github/workflows/ci.yml` (three agent-core checkouts, 17 occurrences); `.github/workflows/release-package.yml` (5); `Scripts/check-ci-policy.sh` (+ its `.test.sh`); `Scripts/check-release-workflow-policy.sh` (+ its `.test.sh`). 27 exact-revision occurrences in 7 files at the v0.1.6 repin. Count live, never trust this number. **A manifest-only repin leaves the packaging gate red**: CI resolves the manifest's revision and then finds no checkout at it, and only that job fails. After any repin, grep the previous revision across the checkout excluding `backlog/**` and `docs/history/**`; the count must be zero before the commit. | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `.github/workflows/release-package.yml` |
+| `m7kni/brewmdm-macos-agent` | `Package.swift` (tag, not revision); `Package.resolved`; `.github/workflows/ci.yml` (three agent-core checkouts, 17 occurrences); `.github/workflows/release-package.yml` (5); `Scripts/check-ci-policy.sh` (+ its `.test.sh`); `Scripts/check-release-workflow-policy.sh` (+ its `.test.sh`). 27 exact-revision occurrences in 7 files at the v0.1.6 repin. Count live, never trust this number. **A manifest-only repin leaves the packaging gate red**: CI resolves the manifest's revision and then finds no checkout at it, and only that job fails. After any repin, grep the previous revision across the whole checkout; the count must be zero before the commit. | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `.github/workflows/release-package.yml` |
 | `m7kni/brewmdm-linux-agent` | `Package.swift` (selects a core tag); `Package.resolved`. | `Package.swift`, `Package.resolved` and `.github/workflows/ci.yml` present; `.github/workflows/release-package.yml` absent. |
 
 ### Existing direct protocol-revision references in macOS-agent
 
 The current protocol revision is identified below only by short prefix
 `1b8999d`. The required case-insensitive, hidden-file count from the macOS
-agent checkout is 42 occurrences in these 14 paths, excluding `backlog/**`
-and `docs/history/**`:
+agent checkout is 42 occurrences in these 14 paths, across the
+whole checkout:
 
 | Path | Occurrences | Current role |
 | --- | ---: | --- |

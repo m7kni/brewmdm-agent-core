@@ -3,6 +3,7 @@ set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_root"
+if [ -z "${CI:-}" ]; then python3 .github/privacy/sweep; fi
 
 Scripts/check-package-policy.test.sh
 Scripts/check-build-variant-consistency.test.sh

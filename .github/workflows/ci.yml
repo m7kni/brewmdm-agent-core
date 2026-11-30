@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # actionlint is baked into the runner image by m7kni/ci-tools. Assert the pin rather than
+      # actionlint is baked into the runner image by the runner image repository. Assert the pin rather than
       # installing a second copy; a workflow that reinstalls a runner-image tool makes the image's pin
       # a lie.
       - name: Verify runner-image tooling
@@ -37,12 +37,12 @@ jobs:
         run: |
           set -euo pipefail
           if ! command -v actionlint >/dev/null 2>&1; then
-            echo "::error::actionlint is not on PATH; runner tooling is owned by m7kni/ci-tools."
+            echo "::error::actionlint is not on PATH; runner tooling is owned by the runner image repository."
             exit 1
           fi
           have="$(actionlint -version | head -1)"
           if [ "$have" != "$ACTIONLINT_VERSION" ]; then
-            echo "::error::runner image carries actionlint ${have}; expected ${ACTIONLINT_VERSION}. Update the m7kni/ci-tools runner image or this assertion together."
+            echo "::error::runner image carries actionlint ${have}; expected ${ACTIONLINT_VERSION}. Update the runner image or this assertion together."
             exit 1
           fi
 

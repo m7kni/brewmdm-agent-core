@@ -200,9 +200,12 @@ public enum HomebrewInventorySourceV2 {
     identities: [HomebrewInventoryIdentityV1]
   ) throws -> [HomebrewInventoryOutdatedRecordV2] {
     try records.map { record in
+      let name = record.name.utf8
       let candidates = identities.filter { identity in
-        identity.token == record.name
-          || identity.tap.map { "\($0)/\(identity.token)" } == record.name
+        // Swift String equality can match different byte spellings of an identity.
+        if identity.token.utf8.elementsEqual(name) { return true }
+        guard let tap = identity.tap else { return false }
+        return "\(tap)/\(identity.token)".utf8.elementsEqual(name)
       }
       guard candidates.count == 1, let identity = candidates.first else {
         throw HomebrewInventorySourceError.invalidProjectedContent(

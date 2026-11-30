@@ -491,6 +491,40 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
     }
   }
 
+  func testDecodeOutdatedAndProjectRequiresExactIdentityBytes() throws {
+    let installedSource = #"""
+      {"formulae":[{
+        "name":"caf\u00e9","tap":"example/tools",
+        "installed":[{"version":"1.0","installed_on_request":true}],
+        "linked_keg":"1.0","keg_only":false,"pinned":false,"outdated":true
+      }],"casks":[]}
+      """#
+    let installed = try HomebrewInventorySourceV2.decodeAndProject(Data(installedSource.utf8))
+
+    func outdatedSource(name: String) -> Data {
+      Data(#"""
+        {"formulae":[{
+          "name":"\#(name)","installed_versions":["1.0"],"current_version":"2.0",
+          "pinned":false,"pinned_version":null
+        }],"casks":[]}
+        """#.utf8)
+    }
+
+    for prefix in ["", "example/tools/"] {
+      let projection = try HomebrewInventorySourceV2.decodeOutdatedAndProject(
+        outdatedSource(name: prefix + "caf\u{00E9}"), installed: installed
+      )
+      XCTAssertEqual(projection.formulae.map(\.currentVersion), ["2.0"])
+      assertSourceError(
+        .invalidProjectedContent(.init(.invalidContent, path: ["outdated", "identity"]))
+      ) {
+        try HomebrewInventorySourceV2.decodeOutdatedAndProject(
+          outdatedSource(name: prefix + "cafe\u{0301}"), installed: installed
+        )
+      }
+    }
+  }
+
   func testParseVersionsExtractsExactHomebrewAndOptionalWorkbrewLines() throws {
     let withWorkbrew = Data(
       "Homebrew 6.0.14-38-g1f3abf4\nHomebrew/homebrew-core (git revision abc)\nWorkbrew 1.10.4\n"

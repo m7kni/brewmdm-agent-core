@@ -53,6 +53,50 @@ struct HomebrewInventoryReportingTests {
     #expect(requests.map(\.body) == [first, first])
   }
 
+  @Test func cancelledSubmissionDoesNotCreatePendingDelivery() async throws {
+    let body = try snapshot(at: time)
+    let peer = Fixture()
+    let reporter = HomebrewInventoryReporter(enrolledDeviceID: deviceID) { id, body in
+      try await peer.deliver(id, body)
+    }
+    let cancelled = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      return try await reporter.submit(body)
+    }
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
+    let beforeRetry = await peer.requests
+    #expect(beforeRetry.isEmpty)
+    let retry = try await reporter.retryPending()
+    #expect(retry == nil)
+    let afterRetry = await peer.requests
+    #expect(afterRetry.isEmpty)
+  }
+
+  @Test func cancelledRetryPreservesPendingDeliveryWithoutSending() async throws {
+    let body = try snapshot(at: time)
+    let peer = Fixture()
+    let reporter = HomebrewInventoryReporter(enrolledDeviceID: deviceID) { id, body in
+      try await peer.deliver(id, body)
+    }
+    await peer.onFirstAttempt {}
+    await #expect(throws: Fixture.Failure.lostReply) { try await reporter.submit(body) }
+
+    let cancelled = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      return try await reporter.retryPending()
+    }
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
+    let beforeRetry = await peer.requests
+    #expect(beforeRetry.map(\.deviceID) == [deviceID])
+    #expect(beforeRetry.map(\.body) == [body])
+
+    let retry = try await reporter.retryPending()
+    #expect(retry == .replayed)
+    let afterRetry = await peer.requests
+    #expect(afterRetry.map(\.deviceID) == [deviceID, deviceID])
+    #expect(afterRetry.map(\.body) == [body, body])
+  }
+
   @Test func invalidDigestIsNeverDeliveredAndDefinitiveRefusalCanBeFollowedByNewWork() async throws {
     let first = try snapshot(at: time)
     let later = try snapshot(at: "2026-01-01T00:01:00.000Z")

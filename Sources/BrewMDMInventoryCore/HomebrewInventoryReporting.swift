@@ -71,6 +71,8 @@ public actor HomebrewInventoryReporter {
     case .sending: throw SubmissionError.uploadInProgress
     }
     _ = try HomebrewInventoryConformance.decodeSnapshotV2(from: body)
+    // Cancellation before delivery leaves the idle slot untouched.
+    try Task.checkCancellation()
     state = .sending
     return try await deliver(body)
   }
@@ -81,6 +83,8 @@ public actor HomebrewInventoryReporter {
     case .idle: return nil
     case .sending: throw SubmissionError.uploadInProgress
     case .pending(let body):
+      // Cancellation before a retry leaves the original observation pending.
+      try Task.checkCancellation()
       state = .sending
       return try await deliver(body)
     }
@@ -88,7 +92,6 @@ public actor HomebrewInventoryReporter {
 
   private func deliver(_ body: Data) async throws -> Delivery {
     do {
-      try Task.checkCancellation()
       let result = try await send(enrolledDeviceID, body)
       state = .idle
       return result

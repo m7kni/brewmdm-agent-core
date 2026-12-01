@@ -93,7 +93,7 @@ public actor HomebrewInventoryReporter {
       state = .idle
       return result
     } catch {
-      state = .pending(body)
+      state = .idle
       throw error
     }
   }

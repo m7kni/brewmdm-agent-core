@@ -19,7 +19,7 @@ concurrency:
 jobs:
   actionlint:
     name: Workflow lint
-    runs-on: ci-fleet-x64
+    runs-on: ci-fleet-x64-medium
     timeout-minutes: 5
     steps:
       - name: Check out repository
@@ -62,7 +62,7 @@ jobs:
 
   policy:
     name: Package policy checks
-    runs-on: ci-fleet-x64
+    runs-on: ci-fleet-x64-medium
     timeout-minutes: 5
     outputs:
       skip-darwin: ${{ steps.paths.outputs.skip-darwin }}

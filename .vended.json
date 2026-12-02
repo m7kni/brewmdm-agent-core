@@ -1,10 +1,10 @@
 {
   "files": {
     ".github/privacy/identifier-patterns.txt": "85cadcfb81ec1dae95543723e6d6eed80fcbd0a4eed4ce2f9ec32acecd42971f",
-    ".github/privacy/sweep": "77f3ce577c2cc135972bfb16a2dd6fd1e9c7f957d2dbdca957356d17a82a1bbd"
+    ".github/privacy/sweep": "525ad6a95a83d3839e9760fef0d84b583a0270950cacf1a3b0590bdcee23907d"
   },
   "ref": "main",
   "schema": 1,
-  "sha": "461e687082f5a4fe32371534af1ff102d66dfcbb",
+  "sha": "28bdd491afa7dcfdc9ee5315efa61ebddcb16326",
   "source": "rknightion/.github"
 }

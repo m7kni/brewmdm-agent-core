@@ -73,19 +73,18 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
-      - name: Verify python3 is present
-        shell: bash
-        run: command -v python3 >/dev/null 2>&1 || { echo "::error::python3 is missing from the runner; the policy scripts need it."; exit 1; }
-
       - uses: rknightion/.github/.github/actions/setup-just@47daba3c58a92980a69a843ce966a3d3e6192ab5 # v1.42.2
 
-      - uses: rknightion/.github/.github/actions/setup-uv@47daba3c58a92980a69a843ce966a3d3e6192ab5 # v1.42.2
+      - uses: ./.github/actions/setup-policy-python
 
       - name: Sync locked Python tooling
         run: uv sync --locked
 
       - name: Check Python and package policy
-        run: just check
+        shell: bash
+        run: |
+          : "${BREWMDM_POLICY_PYTHON:?}"
+          just check
 
       - name: Classify pull request paths for Darwin
         id: paths
@@ -93,7 +92,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 -I Scripts/classify-darwin-paths.py
+        run: |
+          "${BREWMDM_POLICY_PYTHON:?}" -I Scripts/classify-darwin-paths.py
 
   darwin:
     name: Darwin Swift gate (${{ matrix.variant }})
@@ -148,6 +148,8 @@ jobs:
           test "$(uname -m)" = arm64
           swift --version
 
+      - uses: ./.github/actions/setup-policy-python
+
       - name: Run Darwin package gate
         shell: bash
         run: |
@@ -156,6 +158,7 @@ jobs:
           swiftpm_root="$(mktemp -d "${RUNNER_TEMP:?}/agent-core-swiftpm.XXXXXX")"
           export LINUX_NEUTRAL_SWIFTPM_SCRATCH="$swiftpm_root/linux-neutral"
           export BREWMDM_SWIFTPM_SCRATCH_PATH="$swiftpm_root/package"
+          : "${BREWMDM_POLICY_PYTHON:?}"
           Scripts/check.sh
 
   linux:

@@ -3,13 +3,15 @@
 import json
 import sys
 
+LOCK_READ_ERRORS = (OSError, UnicodeError, json.JSONDecodeError)
+
 
 def main() -> None:
     path, expected_url, expected_revision = sys.argv[1:]
     try:
         with open(path, encoding="utf-8") as handle:
             document = json.load(handle)
-    except (OSError, UnicodeError, json.JSONDecodeError):
+    except LOCK_READ_ERRORS:
         raise SystemExit(1)
 
     pins = document.get("pins")

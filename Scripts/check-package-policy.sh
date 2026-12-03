@@ -23,7 +23,9 @@ manifest=$1
 resolved=$2
 test -f "$manifest" || fail "manifest not found: $manifest"
 test -f "$resolved" || fail "resolved file not found: $resolved"
-command -v python3 >/dev/null 2>&1 || fail 'python3 is required to validate Package.resolved'
+# CI provides the exact job-private interpreter; keep the standalone invocation working locally.
+python=${BREWMDM_POLICY_PYTHON:-python3}
+command -v "$python" >/dev/null 2>&1 || fail 'python3 is required to validate Package.resolved'
 
 revision='c2b189e0bfdf7d9f129c481adb8aec3bf866f651'
 url='https://github.com/brewmdm/protocol.git'
@@ -64,8 +66,8 @@ if grep -Eq 'branch:|from:|exact:|\.upToNext|\.range' "$manifest"; then
   fail "found a mutable version selector (branch:/from:/exact:/.upToNext.../.range...) in $manifest; the protocol dependency must be pinned by revision: only"
 fi
 
-checker_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-python3 -I "$checker_dir/check-protocol-lock.py" "$resolved" "$url" "$revision" \
+checker_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+"$python" -I "$checker_dir/check-protocol-lock.py" "$resolved" "$url" "$revision" \
   || fail 'Package.resolved protocol pin is not exact and immutable'
 
 echo 'immutable protocol dependency policy passed'

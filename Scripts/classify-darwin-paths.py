@@ -7,6 +7,7 @@ import subprocess
 PROSE = {b"docs/architecture.md", b"docs/dependency-pinning.md", b"docs/index.md"}
 COMMIT = re.compile(r"[0-9a-f]{40}")
 REGULAR_CHANGE = re.compile(rb":(?:000000|100644) (?:000000|100644) [0-9a-f]+ [0-9a-f]+ [ADM]")
+CLASSIFICATION_ERRORS = (OSError, subprocess.CalledProcessError, UnicodeError)
 
 
 def git(*args: str) -> bytes:
@@ -47,7 +48,7 @@ def prose_only(base: str, head: str) -> bool:
 if __name__ == "__main__":
     try:
         skip_darwin = prose_only(os.getenv("BASE_SHA", ""), os.getenv("HEAD_SHA", ""))
-    except (OSError, subprocess.CalledProcessError, UnicodeError):
+    except CLASSIFICATION_ERRORS:
         skip_darwin = False
 
     if skip_darwin:

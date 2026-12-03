@@ -77,9 +77,9 @@ jobs:
         shell: bash
         run: command -v python3 >/dev/null 2>&1 || { echo "::error::python3 is missing from the runner; the policy scripts need it."; exit 1; }
 
-      - uses: rknightion/.github/.github/actions/setup-just@bd1afed34c6e9f33f4d91b4ec90ba1ebbe6bc5b0 # v1.42.0
+      - uses: rknightion/.github/.github/actions/setup-just@47daba3c58a92980a69a843ce966a3d3e6192ab5 # v1.42.2
 
-      - uses: rknightion/.github/.github/actions/setup-uv@bd1afed34c6e9f33f4d91b4ec90ba1ebbe6bc5b0 # v1.42.0
+      - uses: rknightion/.github/.github/actions/setup-uv@47daba3c58a92980a69a843ce966a3d3e6192ab5 # v1.42.2
 
       - name: Sync locked Python tooling
         run: uv sync --locked

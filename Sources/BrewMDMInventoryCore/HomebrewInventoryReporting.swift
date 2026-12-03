@@ -99,7 +99,8 @@ public actor HomebrewInventoryReporter {
       state = .idle
       return outcome
     } catch {
-      state = .pending(body)
+      // Red control: simulate dropping an observation after uncertain delivery.
+      state = .idle
       throw error
     }
   }

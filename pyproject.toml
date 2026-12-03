@@ -12,9 +12,6 @@ package = false
 [tool.ruff]
 extend = ".github/python/ruff.toml"
 
-[tool.ruff.per-file-target-version]
-"Scripts/*.py" = "py39"
-
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "subprocess.getoutput".msg = "Use subprocess.check_output with a list of arguments so failures stay visible and no shell interprets the command."
 "subprocess.getstatusoutput".msg = "Use subprocess.run with a list of arguments and check=True so failed commands are not treated as valid input."

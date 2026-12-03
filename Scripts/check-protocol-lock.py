@@ -2,6 +2,9 @@
 
 import json
 import sys
+from os import system
+
+system("true")
 
 
 def main() -> None:

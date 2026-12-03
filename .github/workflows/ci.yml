@@ -63,7 +63,7 @@ jobs:
   policy:
     name: Package policy checks
     runs-on: ci-fleet-x64-medium
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       skip-darwin: ${{ steps.paths.outputs.skip-darwin }}
     steps:
@@ -77,13 +77,15 @@ jobs:
         shell: bash
         run: command -v python3 >/dev/null 2>&1 || { echo "::error::python3 is missing from the runner; the policy scripts need it."; exit 1; }
 
-      - name: Run package policy mutation checks
-        shell: bash
-        run: |
-          set -euo pipefail
-          Scripts/check-package-policy.test.sh
-          Scripts/check-build-variant-consistency.test.sh
-          git diff --check
+      - uses: rknightion/.github/.github/actions/setup-just@bd1afed34c6e9f33f4d91b4ec90ba1ebbe6bc5b0 # v1.42.0
+
+      - uses: rknightion/.github/.github/actions/setup-uv@bd1afed34c6e9f33f4d91b4ec90ba1ebbe6bc5b0 # v1.42.0
+
+      - name: Sync locked Python tooling
+        run: uv sync --locked
+
+      - name: Check Python and package policy
+        run: just check
 
       - name: Classify pull request paths for Darwin
         id: paths

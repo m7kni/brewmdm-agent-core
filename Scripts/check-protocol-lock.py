@@ -2,9 +2,11 @@
 
 import json
 import sys
-from os import system
+from subprocess import getoutput
 
-system("true")
+
+def lint_probe() -> str:
+    return getoutput("true")
 
 
 def main() -> None:

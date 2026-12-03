@@ -84,13 +84,27 @@ selects availability for the compilation target. The caller still owns when
 and how the capture is obtained; this module only validates and projects the
 bytes it receives.
 
+## Inventory delivery
+
+`HomebrewInventorySourceV2.encodeSnapshot` validates and encodes the captures
+from one observation with its original collection time. For one enrolled
+device, `HomebrewInventoryReporter` can submit that body to a caller-supplied
+sender, one attempt at a time.
+
+If the sender throws, the outcome is uncertain. The reporter keeps the exact
+wire bytes in memory and rejects newer observations until `retryPending()`
+gets a definitive response. Cancellation observed before starting the send
+leaves the slot unchanged. Once the sender is called, a thrown cancellation
+retains the bytes, while a definitive response still clears them. The slot
+is lost on process restart. The product owns transport, receipt verification
+and retry scheduling.
+
 ## Boundary for product code
 
-The core returns protocol model values and deterministic errors. It does not
-perform installation, signing, packaging, notarisation, process supervision,
-or transport. Keeping those concerns outside these targets lets both agent
-products consume the same protocol-facing behavior while retaining their own
-platform and deployment boundaries.
+The core does not perform installation, signing, packaging, notarisation,
+process supervision, or network transport. Both agent products can consume
+the same protocol-facing behaviour while retaining their own platform and
+deployment boundaries.
 
 ## Build and test entry points
 

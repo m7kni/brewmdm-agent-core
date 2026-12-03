@@ -34,6 +34,20 @@ release it selects; a mismatch compiles fine and drifts silently. Re-exporting p
 
 ## Task interface
 
-`Scripts/check.sh` is the gate. When changing what the package-policy or build-variant-consistency
-scripts assert, run their `.test.sh` too, or a weakened policy passes itself. Run both policy fixture
-suites on a repin.
+`Scripts/check.sh` is the full gate, including the Swift checks and the independent privacy sweep
+for local runs. `just check` runs the locked Python checks and both package policy fixture suites.
+When changing what the package-policy or build-variant-consistency scripts assert, run their
+`.test.sh` too, or a weakened policy passes itself. Run both policy fixture suites on a repin.
+
+### Python
+
+Use uv `0.13.12` and Python `3.15` for tooling. Run `uv sync --locked`, then `just check`. Use
+`just fmt` to reformat Python. The policy scripts still support system Python 3.9 so the Darwin
+Swift gate and the standalone checks do not need the Python tooling environment. The standalone
+hub privacy sweep keeps its own runtime and is not part of project lint or type checking.
+
+Keep Git calls in the Darwin classifier as argument lists that raise on failure. A failed Git
+command must not be mistaken for a prose-only diff and skip the Darwin gate. Do not edit the vended
+Ruff base. A waiver names the rule in a `noqa` or `ty: ignore` and gives a reason on the line. Never
+apply unsafe fixes wholesale. Do not narrow a catch just to satisfy `BLE001` or `S110`. Preserve the
+error behaviour and test the error path. See the [shared Python standard](https://github.com/rknightion/.github/blob/main/docs/python-standard.md).

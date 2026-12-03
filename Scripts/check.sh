@@ -3,10 +3,14 @@ set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_root"
-if [ -z "${CI:-}" ]; then python3 .github/privacy/sweep; fi
-
-Scripts/check-package-policy.test.sh
-Scripts/check-build-variant-consistency.test.sh
+if [ -z "${CI:-}" ]; then
+    python3 .github/privacy/sweep
+    just check
+else
+    # CI runs the locked Python checks in the separate policy job.
+    Scripts/check-package-policy.test.sh
+    Scripts/check-build-variant-consistency.test.sh
+fi
 Scripts/build-linux-neutral.sh
 if [ -n "${BREWMDM_SWIFTPM_CONFIG_PATH:-}" ] && [ -n "${BREWMDM_SWIFTPM_SCRATCH_PATH:-}" ]; then
     swift test --config-path "$BREWMDM_SWIFTPM_CONFIG_PATH" --scratch-path "$BREWMDM_SWIFTPM_SCRATCH_PATH" --no-parallel

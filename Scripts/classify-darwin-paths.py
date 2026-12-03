@@ -4,17 +4,16 @@ import os
 import re
 import subprocess
 
-
 PROSE = {b"docs/architecture.md", b"docs/dependency-pinning.md", b"docs/index.md"}
 COMMIT = re.compile(r"[0-9a-f]{40}")
 REGULAR_CHANGE = re.compile(rb":(?:000000|100644) (?:000000|100644) [0-9a-f]+ [0-9a-f]+ [ADM]")
 
 
-def git(*args):
+def git(*args: str) -> bytes:
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
 
 
-def prose_only(base, head):
+def prose_only(base: str, head: str) -> bool:
     if not COMMIT.fullmatch(base) or not COMMIT.fullmatch(head):
         return False
     if git("rev-parse", "--is-shallow-repository").strip() != b"false":
@@ -25,8 +24,17 @@ def prose_only(base, head):
         return False
 
     changes = git(
-        "diff", "--raw", "-z", "--no-renames", "--no-ext-diff", "--no-textconv",
-        "--no-relative", "--ignore-submodules=none", merge_base, head, "--",
+        "diff",
+        "--raw",
+        "-z",
+        "--no-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-relative",
+        "--ignore-submodules=none",
+        merge_base,
+        head,
+        "--",
     ).split(b"\0")
     if len(changes) < 3 or changes.pop() or len(changes) % 2:
         return False

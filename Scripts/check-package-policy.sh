@@ -27,8 +27,11 @@ test -f "$resolved" || fail "resolved file not found: $resolved"
 python=${BREWMDM_POLICY_PYTHON:-python3}
 command -v "$python" >/dev/null 2>&1 || fail 'python3 is required to validate Package.resolved'
 
-revision='a239468b1312573622142ac72167fb414e876766'
+revision='44db846e32df295fe9c052e5454b4b0de98fc993'
 url='https://github.com/brewmdm/protocol.git'
+
+test "$(head -n 1 "$manifest")" = '// swift-tools-version: 6.2' \
+  || fail "expected '// swift-tools-version: 6.2' at the start of $manifest"
 
 count=$(grep -Fxc '        .macOS("27.0"),' "$manifest" || true)
 test "$count" -eq 1 || fail "expected exactly one '.macOS(\"27.0\")' platform floor in $manifest, found $count"
@@ -68,6 +71,6 @@ fi
 
 checker_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 "$python" -I "$checker_dir/check-protocol-lock.py" "$resolved" "$url" "$revision" \
-  || fail 'Package.resolved protocol pin is not exact and immutable'
+  || fail 'Package.resolved must pin the exact protocol revision and SwiftCrypto 5.2.0 release'
 
 echo 'immutable protocol dependency policy passed'

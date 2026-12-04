@@ -1,9 +1,22 @@
-"""Check that Package.resolved records exactly the immutable protocol pin."""
+"""Check the immutable protocol and SwiftCrypto pins in Package.resolved."""
 
 import json
 import sys
 
 LOCK_READ_ERRORS = (OSError, UnicodeError, json.JSONDecodeError)
+
+
+def require_pin(pins: list, identity: str, location: str, state: dict[str, str]) -> None:
+    matches = [pin for pin in pins if pin.get("identity") == identity]
+    if len(matches) != 1:
+        raise SystemExit(1)
+    pin = matches[0]
+    if pin.get("kind") != "remoteSourceControl":
+        raise SystemExit(1)
+    if pin.get("location") != location:
+        raise SystemExit(1)
+    if pin.get("state") != state:
+        raise SystemExit(1)
 
 
 def main() -> None:
@@ -17,16 +30,13 @@ def main() -> None:
     pins = document.get("pins")
     if not isinstance(pins, list):
         raise SystemExit(1)
-    matches = [pin for pin in pins if pin.get("identity") == "protocol"]
-    if len(matches) != 1:
-        raise SystemExit(1)
-    pin = matches[0]
-    if pin.get("kind") != "remoteSourceControl":
-        raise SystemExit(1)
-    if pin.get("location") != expected_url:
-        raise SystemExit(1)
-    if pin.get("state") != {"revision": expected_revision}:
-        raise SystemExit(1)
+    require_pin(pins, "protocol", expected_url, {"revision": expected_revision})
+    require_pin(
+        pins,
+        "swift-crypto",
+        "https://github.com/apple/swift-crypto.git",
+        {"revision": "b0b1963823fe828065ef49c09c8c9489f43cf7be", "version": "5.2.0"},
+    )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+scripts:
+  setup: |
+    uv sync --locked
+    if command -v swift >/dev/null 2>&1; then swift package resolve; fi

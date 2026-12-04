@@ -45,11 +45,15 @@ expect_failure() {
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
 
+perl -0pi -e 's/^\/\/ swift-tools-version: [0-9.]+/\/\/ swift-tools-version: 6.1/' "$temporary_root/Package.swift"
+expect_failure swift-6-1-tools-floor "$temporary_root/Package.swift" "$repo_root/Package.resolved"
+
+cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
 perl -0pi -e 's/\.macOS\("27\.0"\)/.macOS("26.0")/' "$temporary_root/Package.swift"
 expect_failure macos-26-platform-floor "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
-perl -0pi -e 's/a239468b1312573622142ac72167fb414e876766/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
+perl -0pi -e 's/44db846e32df295fe9c052e5454b4b0de98fc993/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
 expect_failure changed-manifest-revision "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
@@ -97,12 +101,20 @@ perl -0pi -e 's/revision: protocolRevision/from: "0.1.0"/' "$temporary_root/Pack
 expect_failure mutable-semantic-range "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
-perl -0pi -e 's/a239468b1312573622142ac72167fb414e876766/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' "$temporary_root/Package.resolved"
+perl -0pi -e 's/44db846e32df295fe9c052e5454b4b0de98fc993/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' "$temporary_root/Package.resolved"
 expect_failure changed-resolution "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
 perl -0pi -e 's/"identity" : "swift-asn1"/"identity" : "protocol"/; s#https://github.com/apple/swift-asn1\.git#https://github.com/brewmdm/protocol.git#' "$temporary_root/Package.resolved"
 expect_failure duplicate-protocol-pin "$repo_root/Package.swift" "$temporary_root/Package.resolved"
+
+cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
+perl -0pi -e 's/"version" : "5\.2\.0"/"version" : "5.2.1"/' "$temporary_root/Package.resolved"
+expect_failure changed-swift-crypto-version "$repo_root/Package.swift" "$temporary_root/Package.resolved"
+
+cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
+perl -0pi -e 's/b0b1963823fe828065ef49c09c8c9489f43cf7be/cccccccccccccccccccccccccccccccccccccccc/' "$temporary_root/Package.resolved"
+expect_failure changed-swift-crypto-revision "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 : >"$temporary_root/Package.resolved"
 expect_failure missing-resolution "$repo_root/Package.swift" "$temporary_root/Package.resolved"

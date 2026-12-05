@@ -73,7 +73,7 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
-      - uses: rknightion/.github/.github/actions/setup-just@1fdc4c4815f201294b83e6be34932db5e9f1ecd0 # v1.43.0
+      - uses: rknightion/.github/.github/actions/setup-just@bb517b707face85c62feee79104c88b64bf2bdc5 # v1.44.0
 
       - uses: ./.github/actions/setup-policy-python
 

@@ -175,7 +175,7 @@ jobs:
         variant: [production, test]
     env:
       BREWMDM_BUILD_VARIANT: ${{ matrix.variant }}
-      SWIFT_IMAGE: public.ecr.aws/docker/library/swift:6.4@sha256:a2fb19cb94b4305f77a521a7c1b80a772070f8b75241bc6ae21bdf86ee49b81d
+      SWIFT_IMAGE: docker.io/library/swift:6.4@sha256:a2fb19cb94b4305f77a521a7c1b80a772070f8b75241bc6ae21bdf86ee49b81d
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

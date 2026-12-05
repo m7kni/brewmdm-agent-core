@@ -63,6 +63,7 @@ The main entry points are:
 | `decodeAndProject(_:)` | Installed formula and cask content in the protocol's V1 model. |
 | `decodeCatalogueMetadata(_:)` | Endpoint-owned catalogue presentation metadata and target availability derived from captured local info data. |
 | `decodeFormulaLicenceMetadata(_:)` | Formula-only identity and licence metadata. Rejects casks and input that is not already in canonical identity order. |
+| `decodeFormulaCandidateVersion(_:expectedIdentity:)` | Stable text and explicit package revision for one canonical formula. Keeps this observation separate from the inventory wire. |
 | `decodeOutdatedAndProject(_:installed:)` | Outdated formula and cask projection correlated to the installed identities. |
 | `parseVersions(_:)` | Validated source-version values from captured version output. |
 
@@ -83,6 +84,14 @@ let catalogue = try HomebrewInventorySourceV2.decodeCatalogueMetadata(capturedJS
 selects availability for the compilation target. The caller still owns when
 and how the capture is obtained; this module only validates and projects the
 bytes it receives.
+
+The candidate version projection requires the captured record to match the
+requested canonical identity. A missing revision is not revision zero.
+`packageVersion` uses the stable text unchanged for an explicit zero and adds
+`_<revision>` otherwise. Stable text containing `_` is refused rather than
+letting the comparator mistake part of that text for a revision. The immutable
+protocol comparator still decides whether the resulting string is comparable.
+An info record alone does not establish what an install or upgrade will write.
 
 ## Inventory delivery
 

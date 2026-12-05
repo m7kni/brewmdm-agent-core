@@ -26,6 +26,18 @@ extension HomebrewInventorySourceError: CustomStringConvertible {
 }
 
 public enum HomebrewInventorySourceV2 {
+  /// A stable formula version observed in local info data, not an execution plan.
+  public struct FormulaCandidateVersion: Equatable, Sendable {
+    public let identity: String
+    public let stableVersion: String
+    public let revision: UInt64
+
+    /// Homebrew's package version text. The protocol comparator decides if it is comparable.
+    public var packageVersion: String {
+      revision == 0 ? stableVersion : "\(stableVersion)_\(revision)"
+    }
+  }
+
   public struct FormulaLicenceMetadata: Equatable, Sendable {
     public let identity: String
     public let licenceExpression: String?
@@ -120,6 +132,32 @@ public enum HomebrewInventorySourceV2 {
     return (formulae + casks).sorted {
       compareUTF8($0.kind.rawValue + "\u{0}" + $0.identity, $1.kind.rawValue + "\u{0}" + $1.identity) < 0
     }
+  }
+
+  /// Projects one explicitly requested canonical formula from captured local info data.
+  /// Missing stable text or revision, alias resolution and conflicting identity fields are refused.
+  public static func decodeFormulaCandidateVersion(
+    _ data: Data, expectedIdentity: String
+  ) throws -> FormulaCandidateVersion {
+    let source = try decodeJSONSource(RawFormulaCandidateSource.self, from: data)
+    // The comparator treats an underscore as a revision separator, not upstream text.
+    guard source.casks.isEmpty, source.formulae.count == 1, let formula = source.formulae.first,
+      !formula.name.utf8.contains(0x2F),
+      let identity = catalogueIdentity(tap: formula.tap, token: formula.name),
+      identity.utf8.elementsEqual(expectedIdentity.utf8),
+      formula.fullName.utf8.elementsEqual(identity.utf8)
+        || (formula.tap == "homebrew/core" && formula.fullName.utf8.elementsEqual(formula.name.utf8)),
+      !formula.versions.stable.isEmpty, !formula.versions.stable.utf8.contains(0x5F)
+    else {
+      throw HomebrewInventorySourceError.invalidSource
+    }
+    let references = [HomebrewPackageReferenceV1(kind: .formula, identity: identity)]
+    guard (try? canonicalizeHomebrewPackageReferencesV1(references)) != nil else {
+      throw HomebrewInventorySourceError.invalidSource
+    }
+    return FormulaCandidateVersion(
+      identity: identity, stableVersion: formula.versions.stable, revision: formula.revision
+    )
   }
 
   /// Reuses the existing local `brew info --json=v2 --formula` boundary for
@@ -278,16 +316,20 @@ public enum HomebrewInventorySourceV2 {
   }
 
   private static func decodeSource(_ data: Data) throws -> RawSource {
-    try SourceJSONPreflight.validate(data)
+    let source = try decodeJSONSource(RawSource.self, from: data)
+    try preflightCounts(source)
+    return source
+  }
 
-    let source: RawSource
+  private static func decodeJSONSource<Source: Decodable>(
+    _ type: Source.Type, from data: Data
+  ) throws -> Source {
+    try SourceJSONPreflight.validate(data)
     do {
-      source = try JSONDecoder().decode(RawSource.self, from: data)
+      return try JSONDecoder().decode(type, from: data)
     } catch {
       throw HomebrewInventorySourceError.invalidSource
     }
-    try preflightCounts(source)
-    return source
   }
 
   /// Composes the canonical catalogue identity from the tap and the token, mirroring how
@@ -414,6 +456,28 @@ public enum HomebrewInventorySourceV2 {
 private struct RawSource: Decodable {
   let formulae: [RawFormula]
   let casks: [RawCask]
+}
+
+private struct RawFormulaCandidateSource: Decodable {
+  let formulae: [Formula]
+  let casks: [RawCask]
+
+  struct Formula: Decodable {
+    let name: String
+    let tap: String
+    let fullName: String
+    let versions: Versions
+    let revision: UInt64
+
+    private enum CodingKeys: String, CodingKey {
+      case name, tap, versions, revision
+      case fullName = "full_name"
+    }
+
+    struct Versions: Decodable {
+      let stable: String
+    }
+  }
 }
 
 private struct RawOutdatedSource: Decodable {

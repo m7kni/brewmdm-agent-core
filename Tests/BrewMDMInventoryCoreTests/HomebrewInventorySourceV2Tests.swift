@@ -277,6 +277,85 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
     )
   }
 
+  func testDecodeFormulaCandidateVersionReadsCapturedFormulaInfo() throws {
+    let capture = try Data(
+      contentsOf: URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .appendingPathComponent("Fixtures/krb5-macos-arm64.json")
+    )
+    let candidate = try HomebrewInventorySourceV2.decodeFormulaCandidateVersion(
+      capture, expectedIdentity: "homebrew/core/krb5"
+    )
+
+    XCTAssertEqual(candidate.identity, "homebrew/core/krb5")
+    XCTAssertEqual(candidate.packageVersion, "1.22.2")
+    XCTAssertEqual(candidate.revision, 0)
+  }
+
+  func testDecodeFormulaCandidateVersionPreservesRevisionsOfTheSameStableVersion() throws {
+    let identity = "homebrew/core/example-formula"
+    let candidates = try ["0", "2", "10"].map { revision in
+      try HomebrewInventorySourceV2.decodeFormulaCandidateVersion(
+        formulaCandidateSource(revision: revision), expectedIdentity: identity
+      )
+    }
+
+    XCTAssertEqual(candidates.map(\.identity), [identity, identity, identity])
+    XCTAssertEqual(candidates.map(\.stableVersion), ["1.9", "1.9", "1.9"])
+    XCTAssertEqual(candidates.map(\.revision), [0, 2, 10])
+    XCTAssertEqual(candidates.map(\.packageVersion), ["1.9", "1.9_2", "1.9_10"])
+    XCTAssertEqual(
+      PackageVersionOrderV1.compare(
+        kind: "formula", left: candidates[2].packageVersion, right: candidates[1].packageVersion
+      ).relation,
+      .greater
+    )
+  }
+
+  func testDecodeFormulaCandidateVersionRefusesMissingOrInvalidRevision() {
+    for revision in [nil, "null", "-1", "2.5", #""2""#] as [String?] {
+      assertSourceError(.invalidSource) {
+        try HomebrewInventorySourceV2.decodeFormulaCandidateVersion(
+          formulaCandidateSource(revision: revision), expectedIdentity: "homebrew/core/example-formula"
+        )
+      }
+    }
+  }
+
+  func testDecodeFormulaCandidateVersionRefusesAliasAndContradictorySourceFields() {
+    let identity = "homebrew/core/example-formula"
+    assertSourceError(.invalidSource) {
+      try HomebrewInventorySourceV2.decodeFormulaCandidateVersion(
+        formulaCandidateSource(revision: "2"), expectedIdentity: "homebrew/core/example-alias"
+      )
+    }
+    assertSourceError(.invalidSource) {
+      try HomebrewInventorySourceV2.decodeFormulaCandidateVersion(
+        formulaCandidateSource(revision: "2", fullName: "example/other/example-formula"),
+        expectedIdentity: identity
+      )
+    }
+    assertSourceError(.invalidSource) {
+      try HomebrewInventorySourceV2.decodeFormulaCandidateVersion(
+        formulaCandidateSource(revision: "0", stable: "1.9_2"), expectedIdentity: identity
+      )
+    }
+  }
+
+  private func formulaCandidateSource(
+    revision: String?, fullName: String = "example-formula", stable: String = "1.9"
+  ) -> Data {
+    let revisionField = revision.map { #", "revision": \#($0)"# } ?? ""
+    let source = #"""
+      {"formulae":[{
+        "name":"example-formula","tap":"homebrew/core","full_name":"\#(fullName)",
+        "aliases":["example-alias"],"versions":{"stable":"\#(stable)"}\#(revisionField),
+        "installed":[],"linked_keg":null,"keg_only":false,"pinned":false,"outdated":false
+      }],"casks":[]}
+      """#
+    return Data(source.utf8)
+  }
+
   func testDecodeAndProjectRejectsInvalidUTF8BeforeJSONDecoding() {
     let source = Data([0x7B, 0x22, 0x78, 0x22, 0x3A, 0x22, 0xFF, 0x22, 0x7D])
 

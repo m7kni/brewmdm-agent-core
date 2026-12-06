@@ -16,3 +16,8 @@ typecheck:
 test:
     Scripts/check-package-policy.test.sh
     Scripts/check-build-variant-consistency.test.sh
+
+# Sweep the lines this branch adds for identifiers that must not be published.
+[group('check')]
+privacy:
+    python3 .github/privacy/sweep

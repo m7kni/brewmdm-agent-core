@@ -121,9 +121,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
-          ref: 44db846e32df295fe9c052e5454b4b0de98fc993
+          ref: bc278f90c630028834b00bf731aa9094d94c57a1
           fetch-depth: 0
-          path: .private-dependencies/protocol-44db846e32df295fe9c052e5454b4b0de98fc993
+          path: .private-dependencies/protocol-bc278f90c630028834b00bf731aa9094d94c57a1
           ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
           ssh-strict: true
           persist-credentials: false
@@ -132,9 +132,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-44db846e32df295fe9c052e5454b4b0de98fc993"
+          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-bc278f90c630028834b00bf731aa9094d94c57a1"
           test "$(git -C "$protocol_root" rev-parse HEAD)" = \
-            '44db846e32df295fe9c052e5454b4b0de98fc993'
+            'bc278f90c630028834b00bf731aa9094d94c57a1'
           swift package config set-mirror \
             --original 'https://github.com/brewmdm/protocol.git' \
             --mirror "file://$protocol_root"
@@ -186,9 +186,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
-          ref: 44db846e32df295fe9c052e5454b4b0de98fc993
+          ref: bc278f90c630028834b00bf731aa9094d94c57a1
           fetch-depth: 0
-          path: .private-dependencies/protocol-44db846e32df295fe9c052e5454b4b0de98fc993
+          path: .private-dependencies/protocol-bc278f90c630028834b00bf731aa9094d94c57a1
           ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
           ssh-strict: true
           persist-credentials: false
@@ -197,8 +197,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C ".private-dependencies/protocol-44db846e32df295fe9c052e5454b4b0de98fc993" rev-parse HEAD)" = \
-            '44db846e32df295fe9c052e5454b4b0de98fc993'
+          test "$(git -C ".private-dependencies/protocol-bc278f90c630028834b00bf731aa9094d94c57a1" rev-parse HEAD)" = \
+            'bc278f90c630028834b00bf731aa9094d94c57a1'
 
       - name: Run Linux package build and tests in the pinned Swift image
         shell: bash
@@ -209,7 +209,7 @@ jobs:
             mkdir -p /src && tar -xf - -C /src && cd /src
             swift package config set-mirror \
               --original "https://github.com/brewmdm/protocol.git" \
-              --mirror "file:///src/.private-dependencies/protocol-44db846e32df295fe9c052e5454b4b0de98fc993"
+              --mirror "file:///src/.private-dependencies/protocol-bc278f90c630028834b00bf731aa9094d94c57a1"
             uname -a
             swift --version
             # One scratch path per variant: SwiftPM caches manifest evaluation, and a define that changed

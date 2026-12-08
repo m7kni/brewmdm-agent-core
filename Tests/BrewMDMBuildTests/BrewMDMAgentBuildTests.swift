@@ -50,39 +50,41 @@ struct BrewMDMAgentBuildTests {
         #expect(Resolution(pins: [pin("protocol-\(otherRevision)")]).protocolPin == nil)
     }
 
-    private struct Resolution: Decodable {
-        struct Pin: Decodable {
-            struct State: Decodable {
-                let revision: String
-            }
-            let identity: String
-            let kind: String
-            let location: String
-            let state: State
-
-            var hasProtocolIdentity: Bool {
-                identity == "protocol" || identity == "protocol-\(state.revision)"
-            }
-        }
-        let pins: [Pin]
-
-        var protocolPin: Pin? {
-            let originalLocation = "https://github.com/brewmdm/protocol.git"
-            // SwiftPM writes the mirror basename as the identity but stores the original URL.
-            let candidates = pins.filter { $0.location == originalLocation || $0.hasProtocolIdentity }
-            guard candidates.count == 1, let pin = candidates.first,
-                  pin.location == originalLocation, pin.kind == "remoteSourceControl",
-                  pin.hasProtocolIdentity else {
-                return nil
-            }
-            return pin
-        }
-    }
-
     @Test("selects exactly one compile-time variant")
     func selectedVariant() {
-        let configuredVariant = ProcessInfo.processInfo.environment["BREWMDM_BUILD_VARIANT"]
+        let configuredVariant =
+            ProcessInfo.processInfo.environment["BREWMDM_BUILD_VARIANT"]
             ?? BrewMDMAgentBuildVariant.production.rawValue
         #expect(BrewMDMAgentBuild.variant.rawValue == configuredVariant)
+    }
+}
+
+private struct Resolution: Decodable {
+    struct Pin: Decodable {
+        struct State: Decodable {
+            let revision: String
+        }
+        let identity: String
+        let kind: String
+        let location: String
+        let state: State
+
+        var hasProtocolIdentity: Bool {
+            identity == "protocol" || identity == "protocol-\(state.revision)"
+        }
+    }
+    let pins: [Pin]
+
+    var protocolPin: Pin? {
+        let originalLocation = "https://github.com/brewmdm/protocol.git"
+        // SwiftPM writes the mirror basename as the identity but stores the original URL.
+        let candidates = pins.filter { $0.location == originalLocation || $0.hasProtocolIdentity }
+        guard candidates.count == 1, let pin = candidates.first,
+            pin.location == originalLocation, pin.kind == "remoteSourceControl",
+            pin.hasProtocolIdentity
+        else {
+            return nil
+        }
+        return pin
     }
 }

@@ -65,6 +65,9 @@ jobs:
     runs-on: ci-fleet-x64-medium
     timeout-minutes: 10
     outputs:
+      policy: ${{ steps.policy.outcome }}
+      swiftlint: ${{ steps.swiftlint.outcome }}
+      swift-format: ${{ steps.swift-format.outcome }}
       skip-darwin: ${{ steps.paths.outputs.skip-darwin }}
     steps:
       - name: Check out repository
@@ -73,7 +76,8 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
-      - uses: rknightion/.github/.github/actions/setup-just@811bf676f938740426a100c26e336238387dfb0d # v1.47.0
+      - id: just
+        uses: rknightion/.github/.github/actions/setup-just@811bf676f938740426a100c26e336238387dfb0d # v1.47.0
 
       - uses: ./.github/actions/setup-policy-python
 
@@ -81,10 +85,27 @@ jobs:
         run: uv sync --locked
 
       - name: Check Python and package policy
+        id: policy
         shell: bash
         run: |
           : "${BREWMDM_POLICY_PYTHON:?}"
-          just check
+          just _ci-host
+
+      - name: Lint Swift sources with SwiftLint
+        id: swiftlint
+        if: ${{ !cancelled() && steps.just.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          SWIFTLINT_IMAGE: ghcr.io/realm/swiftlint:0.65.1@sha256:f47e083201e47a136cda5ae847595bfe00226c444ca226fa74fa5dc648a9b057
+        run: just _ci-swiftlint
+
+      - name: Check Swift source formatting
+        id: swift-format
+        if: ${{ !cancelled() && steps.just.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          SWIFT_IMAGE: docker.io/library/swift:6.4.3-jammy@sha256:a76121ceda0315af40b7c15e71a8447248a318787b0d8b41b212a2812279542f
+        run: just _ci-swift-format
 
       - name: Classify pull request paths for Darwin
         id: paths
@@ -236,12 +257,18 @@ jobs:
         env:
           ACTIONLINT_RESULT: ${{ needs.actionlint.result }}
           POLICY_RESULT: ${{ needs.policy.result }}
+          POLICY_CHECK: ${{ needs.policy.outputs.policy }}
+          SWIFTLINT: ${{ needs.policy.outputs.swiftlint }}
+          SWIFT_FORMAT: ${{ needs.policy.outputs.swift-format }}
           DARWIN_RESULT: ${{ needs.darwin.result }}
           DARWIN_SKIP: ${{ github.event_name == 'pull_request' && needs.policy.outputs.skip-darwin == 'true' }}
           LINUX_RESULT: ${{ needs.linux.result }}
         run: |
           test "$ACTIONLINT_RESULT" = success
           test "$POLICY_RESULT" = success
+          test "$POLICY_CHECK" = success
+          test "$SWIFTLINT" = success
+          test "$SWIFT_FORMAT" = success
           test "$LINUX_RESULT" = success
           case "$DARWIN_RESULT:$DARWIN_SKIP" in
             success:*|skipped:true) ;;

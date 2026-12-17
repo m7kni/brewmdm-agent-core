@@ -3,7 +3,7 @@
 import Foundation
 import PackageDescription
 
-let protocolRevision = "6b5b9a17a3e9b655142e6eaa36c2ba1dd17df614"
+let protocolRevision = "747a909139a4a16c75170f43f66e1b7cbf2937f0"
 let buildVariant = ProcessInfo.processInfo.environment["BREWMDM_BUILD_VARIANT"] ?? "production"
 guard ["test", "production"].contains(buildVariant) else {
     fatalError("BREWMDM_BUILD_VARIANT must be test or production")

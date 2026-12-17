@@ -53,7 +53,7 @@ perl -0pi -e 's/\.macOS\("27\.0"\)/.macOS("26.0")/' "$temporary_root/Package.swi
 expect_failure macos-26-platform-floor "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
-perl -0pi -e 's/acbfaf74c122b0686f076ec86a6ed4b674b26a24/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
+perl -0pi -e 's/6b5b9a17a3e9b655142e6eaa36c2ba1dd17df614/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
 expect_failure changed-manifest-revision "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
@@ -101,7 +101,7 @@ perl -0pi -e 's/revision: protocolRevision/from: "0.1.0"/' "$temporary_root/Pack
 expect_failure mutable-semantic-range "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
-perl -0pi -e 's/acbfaf74c122b0686f076ec86a6ed4b674b26a24/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' "$temporary_root/Package.resolved"
+perl -0pi -e 's/6b5b9a17a3e9b655142e6eaa36c2ba1dd17df614/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' "$temporary_root/Package.resolved"
 expect_failure changed-resolution "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
@@ -109,11 +109,11 @@ perl -0pi -e 's/"identity" : "swift-asn1"/"identity" : "protocol"/; s#https://gi
 expect_failure duplicate-protocol-pin "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
-perl -0pi -e 's/"version" : "5\.2\.0"/"version" : "5.2.1"/' "$temporary_root/Package.resolved"
+perl -0pi -e 's/"version" : "5\.3\.0"/"version" : "5.3.1"/' "$temporary_root/Package.resolved"
 expect_failure changed-swift-crypto-version "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
-perl -0pi -e 's/b0b1963823fe828065ef49c09c8c9489f43cf7be/cccccccccccccccccccccccccccccccccccccccc/' "$temporary_root/Package.resolved"
+perl -0pi -e 's/c6588776c40292b7f35e58d98dd38366e5585a04/cccccccccccccccccccccccccccccccccccccccc/' "$temporary_root/Package.resolved"
 expect_failure changed-swift-crypto-revision "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 : >"$temporary_root/Package.resolved"

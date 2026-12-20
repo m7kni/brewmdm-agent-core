@@ -1,12 +1,12 @@
 {
-  "originHash" : "8911b704a469a0c2c34f21f87bf1b235abc098950fc129c0e8b5c936f10b3ac8",
+  "originHash" : "eb5a354f453fa21cd8b687ecacf93e78a6468b4c18bfd9f6d6c37e25d9fd6120",
   "pins" : [
     {
       "identity" : "protocol",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/brewmdm/protocol.git",
       "state" : {
-        "revision" : "747a909139a4a16c75170f43f66e1b7cbf2937f0"
+        "revision" : "b9f9628880ecf8cb997ad946cd8c864b3a9194be"
       }
     },
     {
@@ -23,8 +23,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-crypto.git",
       "state" : {
-        "revision" : "c6588776c40292b7f35e58d98dd38366e5585a04",
-        "version" : "5.3.0"
+        "revision" : "df01f95c89b1e93435419ed15ffd51c9d98293db",
+        "version" : "5.4.0"
       }
     }
   ],

@@ -23,10 +23,12 @@ release it selects; a mismatch compiles fine and drifts silently. Re-exporting p
 - **Count live pin sites before every repin** and update them together: manifest, resolved lock,
   compiled-revision selector, policy assertions and negative fixtures, immutable CI checkouts. Keep
   `let protocolRevision` as the manifest authority and interpolate the compiled define; never retype
-  its SHA. Keep canonical `protocol` identity in the resolved lock.
-- The protocol dependency URL is the pre-rename `https://github.com/brewmdm/protocol.git`. It works
-  via redirect. Do not change it in this repo alone: changing it alters package identity, so it changes in both manifests and both
-  `Package.resolved` files together or not at all.
+  its SHA. Keep canonical `brewmdm-protocol` identity in the resolved lock.
+- The protocol dependency URL is the real repository, `https://github.com/m7kni/brewmdm-protocol.git`
+  (SwiftPM identity `brewmdm-protocol`). The `github.com/brewmdm` name only redirects and could be
+  registered by someone else, so never write it. A core release before this change still declares the old
+  URL; an agent that selects such a release maps both origins to its one protocol checkout until it
+  repins to a release that carries this URL.
 - `BREWMDM_BUILD_VARIANT` must be `test` or `production`; anything else is a manifest-parse failure.
 - Tags are the release surface; there are no GitHub Releases. Never tag a seed or document-only commit.
 - macos-agent CI checks this repo out and asserts the full SHA, never the tag.

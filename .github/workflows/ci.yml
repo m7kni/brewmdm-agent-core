@@ -155,7 +155,7 @@ jobs:
           test "$(git -C "$protocol_root" rev-parse HEAD)" = \
             'ef34c1e763b89b575e2642eae691987011974513'
           swift package config set-mirror \
-            --original 'https://github.com/brewmdm/protocol.git' \
+            --original 'https://github.com/m7kni/brewmdm-protocol.git' \
             --mirror "file://$protocol_root"
 
       - name: Record toolchain and platform
@@ -224,7 +224,7 @@ jobs:
             set -euo pipefail
             mkdir -p /src && tar -xf - -C /src && cd /src
             swift package config set-mirror \
-              --original "https://github.com/brewmdm/protocol.git" \
+              --original "https://github.com/m7kni/brewmdm-protocol.git" \
               --mirror "file:///src/.private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513"
             uname -a
             swift --version

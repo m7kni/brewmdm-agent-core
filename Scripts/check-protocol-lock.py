@@ -30,7 +30,7 @@ def main() -> None:
     pins = document.get("pins")
     if not isinstance(pins, list):
         raise SystemExit(1)
-    require_pin(pins, "protocol", expected_url, {"revision": expected_revision})
+    require_pin(pins, "brewmdm-protocol", expected_url, {"revision": expected_revision})
     require_pin(
         pins,
         "swift-crypto",

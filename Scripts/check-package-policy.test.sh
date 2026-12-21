@@ -57,7 +57,7 @@ perl -0pi -e 's/ef34c1e763b89b575e2642eae691987011974513/aaaaaaaaaaaaaaaaaaaaaaa
 expect_failure changed-manifest-revision "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
-perl -0pi -e 's#https://github.com/brewmdm/protocol\.git#https://github.com/brewmdm/protocol#' "$temporary_root/Package.swift"
+perl -0pi -e 's#https://github.com/m7kni/brewmdm-protocol\.git#https://github.com/m7kni/brewmdm-protocol#' "$temporary_root/Package.swift"
 expect_failure changed-url "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
@@ -105,7 +105,7 @@ perl -0pi -e 's/ef34c1e763b89b575e2642eae691987011974513/bbbbbbbbbbbbbbbbbbbbbbb
 expect_failure changed-resolution "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
-perl -0pi -e 's/"identity" : "swift-asn1"/"identity" : "protocol"/; s#https://github.com/apple/swift-asn1\.git#https://github.com/brewmdm/protocol.git#' "$temporary_root/Package.resolved"
+perl -0pi -e 's/"identity" : "swift-asn1"/"identity" : "brewmdm-protocol"/; s#https://github.com/apple/swift-asn1\.git#https://github.com/m7kni/brewmdm-protocol.git#' "$temporary_root/Package.resolved"
 expect_failure duplicate-protocol-pin "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"

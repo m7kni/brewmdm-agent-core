@@ -28,7 +28,7 @@ python=${BREWMDM_POLICY_PYTHON:-python3}
 command -v "$python" >/dev/null 2>&1 || fail 'python3 is required to validate Package.resolved'
 
 revision='ef34c1e763b89b575e2642eae691987011974513'
-url='https://github.com/brewmdm/protocol.git'
+url='https://github.com/m7kni/brewmdm-protocol.git'
 
 test "$(head -n 1 "$manifest")" = '// swift-tools-version: 6.2' \
   || fail "expected '// swift-tools-version: 6.2' at the start of $manifest"
@@ -59,8 +59,8 @@ if grep -Eq 'BREWMDM_PROTOCOL_REVISION_[0-9a-f]{40}' "$manifest"; then
   fail "found a hard-coded protocol revision in a BREWMDM_PROTOCOL_REVISION_ define in $manifest; it must interpolate \\(protocolRevision) so a repin cannot silently leave it behind"
 fi
 
-count=$(grep -Fc '.product(name: "BrewMDMProtocol", package: "protocol")' "$manifest" || true)
-test "$count" -eq 3 || fail "expected exactly 3 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"protocol\")' in $manifest, found $count"
+count=$(grep -Fc '.product(name: "BrewMDMProtocol", package: "brewmdm-protocol")' "$manifest" || true)
+test "$count" -eq 3 || fail "expected exactly 3 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"brewmdm-protocol\")' in $manifest, found $count"
 
 count=$(grep -Fc '.package(' "$manifest" || true)
 test "$count" -eq 1 || fail "expected exactly one '.package(' declaration in $manifest, found $count"

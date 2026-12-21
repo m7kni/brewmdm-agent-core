@@ -20,9 +20,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  hosted-routes:
+    name: Verify hosted pull request routes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check direct and reusable runner selections
+        run: |
+          ruby -ryaml - <<'RUBY'
+          %w[ci pr-metadata].each do |workflow|
+            jobs = YAML.safe_load_file(".github/workflows/#{workflow}.yml").fetch('jobs')
+            jobs.each do |id, job|
+              label = job.key?('uses') ? job.fetch('with').fetch('runs-on') : job.fetch('runs-on')
+              case id
+              when 'darwin' then ok = label == 'xcode-27'
+              when 'linux' then ok = label == 'ubuntu-24.04-arm'
+              else ok = label == 'ubuntu-24.04'
+              end
+              abort "#{workflow}/#{id}: expected a standard GitHub-hosted runner" unless ok
+            end
+          end
+          RUBY
+
   # Every pull request closes issues with an evidence row per acceptance
-  # criterion, or says "Task: none, <reason>" (private repository, no outside
-  # contributors). Renovate's prFooter supplies that line on dependency PRs.
+  # criterion, references an issue or says "Task: none, <reason>".
+  # Renovate's prFooter supplies that line on dependency PRs.
   # The job id stays ac-evidence: the tracker reads the check run named
   # "ac-evidence / Acceptance evidence".
   ac-evidence:
@@ -33,11 +58,10 @@ jobs:
     uses: rknightion/.github/.github/workflows/ac-evidence.yml@83276a5af512f579d91664ba17762c4d8cfe1319 # v1.52.3
     with:
       enforce-all-prs: true
-      runs-on: ci-fleet-x64-small
-      harden: false
+      runs-on: ubuntu-24.04
 
-  # The shared pr-metadata job runs the privacy sweep, the frozen backlog check
-  # and zizmor (enforce); any finding fails the pull request.
+  # The shared pr-metadata job runs the privacy sweep and zizmor (enforce); any finding fails the
+  # pull request. actionlint runs in the CI workflow and in the trusted workflow lint.
   pr-metadata:
     permissions:
       contents: read
@@ -45,31 +69,30 @@ jobs:
       pull-requests: read
     uses: rknightion/.github/.github/workflows/pr-metadata.yml@83276a5af512f579d91664ba17762c4d8cfe1319 # v1.52.3
     with:
-      runs-on: ci-fleet-x64-small
-      harden: false
-      check-backlog: true
+      runs-on: ubuntu-24.04
       check-acceptance: false
       check-privacy: true
       check-actionlint: false
       check-zizmor: true
       skip-docs-only-lint: false
 
-  # The metadata check a ruleset can require. Both jobs must succeed; a skipped
+  # The metadata check a ruleset can require. Every job must succeed; a skipped
   # or cancelled dependency fails it.
   pr-metadata-success:
     name: pr-metadata-success
-    needs: [ac-evidence, pr-metadata]
+    needs: [hosted-routes, ac-evidence, pr-metadata]
     if: always()
-    runs-on: ci-fleet-x64-small
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Require every job to succeed
         env:
+          ROUTES: ${{ needs.hosted-routes.result }}
           EVIDENCE: ${{ needs.ac-evidence.result }}
           METADATA: ${{ needs.pr-metadata.result }}
         run: |
-          if [ "$EVIDENCE" != "success" ] || [ "$METADATA" != "success" ]; then
-            echo "evidence=$EVIDENCE metadata=$METADATA (all must succeed)"
+          if [ "$ROUTES" != "success" ] || [ "$EVIDENCE" != "success" ] || [ "$METADATA" != "success" ]; then
+            echo "routes=$ROUTES evidence=$EVIDENCE metadata=$METADATA (all must succeed)"
             exit 1
           fi

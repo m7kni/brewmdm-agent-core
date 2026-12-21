@@ -13,13 +13,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# The two short jobs and the aggregate run on the ci-fleet-x64 runners (Linux x86_64, ephemeral, one
-# job per runner; see m7kni/ci-fleet). The Swift jobs stay where they are: the Darwin gate needs
-# macOS, and the Linux gate runs an image pinned by digest that exists for arm64 only.
+# Every job runs on a standard GitHub-hosted image, because the repository is public and its pull
+# requests may come from forks. Darwin jobs use the Apple silicon macOS 27 image (the package needs
+# macOS 27), the Linux Swift gate uses the Ubuntu arm64 image (its Swift image exists for arm64 only)
+# and everything else uses Ubuntu x64. The trusted workflow lint holds each job to its label; see
+# .github/hosted-ci.md.
 jobs:
   actionlint:
     name: Workflow lint
-    runs-on: ci-fleet-x64-medium
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check out repository
@@ -27,27 +29,25 @@ jobs:
         with:
           persist-credentials: false
 
-      # actionlint is baked into the runner image by the runner image repository. Assert the pin rather than
-      # installing a second copy; a workflow that reinstalls a runner-image tool makes the image's pin
-      # a lie.
-      - name: Verify runner-image tooling
+      # Download the pinned release and verify its checksum; the hosted image carries no copy.
+      - name: Install checksum-verified actionlint
         shell: bash
         env:
-          ACTIONLINT_VERSION: "v1.7.12"
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
         run: |
           set -euo pipefail
-          if ! command -v actionlint >/dev/null 2>&1; then
-            echo "::error::actionlint is not on PATH; runner tooling is owned by the runner image repository."
-            exit 1
-          fi
-          have="$(actionlint -version | head -1)"
-          if [ "$have" != "$ACTIONLINT_VERSION" ]; then
-            echo "::error::runner image carries actionlint ${have}; expected ${ACTIONLINT_VERSION}. Update the runner image or this assertion together."
-            exit 1
-          fi
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --location --silent --show-error --retry 3 --connect-timeout 10 --max-time 120 \
+            --output "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          printf '%s  %s\n' "$ACTIONLINT_SHA256" "$archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/actionlint-bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint-bin" actionlint
+          echo "$RUNNER_TEMP/actionlint-bin" >> "$GITHUB_PATH"
 
-      # actionlint hands every run script to shellcheck when one is on PATH. The runner image
-      # carries it, so a host without it would lint less; require it rather than lint less.
+      # actionlint hands every run script to shellcheck when one is on PATH. The hosted
+      # image carries it; require it rather than lint less.
       - name: Verify shellcheck is present
         shell: bash
         run: |
@@ -62,7 +62,7 @@ jobs:
 
   policy:
     name: Package policy checks
-    runs-on: ci-fleet-x64-medium
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       policy: ${{ steps.policy.outcome }}
@@ -124,7 +124,7 @@ jobs:
         !cancelled() && (github.event_name != 'pull_request' ||
           needs.policy.result != 'success' || needs.policy.outputs.skip-darwin != 'true')
       }}
-    runs-on: macos-pool
+    runs-on: xcode-27
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -138,15 +138,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out immutable private protocol dependency
+      - name: Check out immutable protocol dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
           ref: ef34c1e763b89b575e2642eae691987011974513
           fetch-depth: 0
           path: .private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513
-          ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
-          ssh-strict: true
           persist-credentials: false
 
       - name: Configure immutable protocol mirror
@@ -184,11 +182,10 @@ jobs:
 
   linux:
     name: Linux Swift gate (${{ matrix.variant }})
-    # The Swift image below exists for arm64 only: the fleet's arm64 pool (m7kni/ci-fleet). The
-    # fleet's runners share the host's Docker daemon, so this is not a `container:` job (the daemon
-    # would mount the runner's paths from the host): the workspace streams into the pinned image
-    # over stdin and the gate runs there.
-    runs-on: ci-fleet-arm64
+    # The Swift image below exists for arm64 only, so this job takes the hosted Ubuntu arm64 image.
+    # It is not a `container:` job: the workspace streams into the pinned image over stdin and the
+    # gate runs there.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -203,15 +200,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out immutable private protocol dependency
+      - name: Check out immutable protocol dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
           ref: ef34c1e763b89b575e2642eae691987011974513
           fetch-depth: 0
           path: .private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513
-          ssh-key: ${{ secrets.BREWMDM_PROTOCOL_DEPLOY_KEY }}
-          ssh-strict: true
           persist-credentials: false
 
       - name: Verify the protocol pin
@@ -240,11 +235,10 @@ jobs:
             swift test --scratch-path "$LINUX_NEUTRAL_SWIFTPM_SCRATCH" --no-parallel
             swift build --scratch-path "$LINUX_NEUTRAL_SWIFTPM_SCRATCH" -c release'
 
-  # The fleet's gated ruleset requires a check named ci-success, so this
-  # aggregator reports under that name.
+  # The ruleset requires a check named ci-success, so this aggregator reports under that name.
   gate:
     name: ci-success
-    runs-on: ci-fleet-x64-small
+    runs-on: ubuntu-24.04
     needs:
       - actionlint
       - policy

@@ -1,13 +1,31 @@
 name: Set up job-private policy Python
 description: Install the pinned uv release and project Python under the runner temporary directory.
 
+# The action exports nothing into the job environment: a caller passes these to the steps that need them.
+outputs:
+  uv:
+    description: Path to the verified uv executable.
+    value: ${{ steps.install.outputs.uv }}
+  python:
+    description: Path to the managed project Python.
+    value: ${{ steps.install.outputs.python }}
+  python-install-dir:
+    description: UV_PYTHON_INSTALL_DIR for later uv commands.
+    value: ${{ steps.install.outputs.python-install-dir }}
+  cache-dir:
+    description: UV_CACHE_DIR for later uv commands.
+    value: ${{ steps.install.outputs.cache-dir }}
+  project-environment:
+    description: UV_PROJECT_ENVIRONMENT for later uv commands.
+    value: ${{ steps.install.outputs.project-environment }}
+
 runs:
   using: composite
   steps:
     - name: Install and verify policy Python
+      id: install
       shell: bash
-      # Only the canonical runner temp path and a verified executable beneath it enter the runner command files.
-      run: | # zizmor: ignore[github-env]
+      run: |
         set -euo pipefail
         # Use the verified release download pattern from setup-just. The shared
         # setup-uv action stores uv itself in the runner tool cache.
@@ -68,10 +86,9 @@ runs:
         print(f"Policy Python: {sys.executable} ({sys.version.split()[0]})")
         ' "$python_version"
         {
-          printf 'UV_PYTHON_INSTALL_DIR=%s\n' "$UV_PYTHON_INSTALL_DIR"
-          printf 'UV_CACHE_DIR=%s\n' "$UV_CACHE_DIR"
-          printf 'UV_PROJECT_ENVIRONMENT=%s\n' "$root/venv"
-          printf 'UV_PYTHON=%s\n' "$python"
-          printf 'BREWMDM_POLICY_PYTHON=%s\n' "$python"
-        } >> "$GITHUB_ENV"
-        printf '%s\n' "$root/bin" >> "$GITHUB_PATH"
+          printf 'uv=%s\n' "$root/bin/uv"
+          printf 'python=%s\n' "$python"
+          printf 'python-install-dir=%s\n' "$UV_PYTHON_INSTALL_DIR"
+          printf 'cache-dir=%s\n' "$UV_CACHE_DIR"
+          printf 'project-environment=%s\n' "$root/venv"
+        } >> "$GITHUB_OUTPUT"

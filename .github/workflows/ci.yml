@@ -81,16 +81,33 @@ jobs:
       - id: just
         uses: rknightion/.github/.github/actions/setup-just@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
 
-      - uses: ./.github/actions/setup-policy-python
+      - id: python
+        uses: ./.github/actions/setup-policy-python
 
       - name: Sync locked Python tooling
-        run: uv sync --locked
+        shell: bash
+        env:
+          POLICY_UV: ${{ steps.python.outputs.uv }}
+          UV_PYTHON_INSTALL_DIR: ${{ steps.python.outputs.python-install-dir }}
+          UV_CACHE_DIR: ${{ steps.python.outputs.cache-dir }}
+          UV_PROJECT_ENVIRONMENT: ${{ steps.python.outputs.project-environment }}
+          UV_PYTHON: ${{ steps.python.outputs.python }}
+        run: '"${POLICY_UV:?}" sync --locked'
 
       - name: Check Python and package policy
         id: policy
         shell: bash
+        env:
+          POLICY_UV: ${{ steps.python.outputs.uv }}
+          UV_PYTHON_INSTALL_DIR: ${{ steps.python.outputs.python-install-dir }}
+          UV_CACHE_DIR: ${{ steps.python.outputs.cache-dir }}
+          UV_PROJECT_ENVIRONMENT: ${{ steps.python.outputs.project-environment }}
+          UV_PYTHON: ${{ steps.python.outputs.python }}
+          BREWMDM_POLICY_PYTHON: ${{ steps.python.outputs.python }}
         run: |
           : "${BREWMDM_POLICY_PYTHON:?}"
+          # The just recipes call uv by name, so this step alone puts the verified copy first.
+          export PATH="${POLICY_UV%/*}:$PATH"
           just _ci-host
 
       - name: Lint Swift sources with SwiftLint
@@ -113,6 +130,7 @@ jobs:
         id: paths
         if: github.event_name == 'pull_request'
         env:
+          BREWMDM_POLICY_PYTHON: ${{ steps.python.outputs.python }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -169,10 +187,13 @@ jobs:
           test "$(uname -m)" = arm64
           swift --version
 
-      - uses: ./.github/actions/setup-policy-python
+      - id: python
+        uses: ./.github/actions/setup-policy-python
 
       - name: Run Darwin package gate
         shell: bash
+        env:
+          BREWMDM_POLICY_PYTHON: ${{ steps.python.outputs.python }}
         run: |
           set -euo pipefail
           # Runner slots can share TMPDIR. Keep both SwiftPM scratch paths private to this job.

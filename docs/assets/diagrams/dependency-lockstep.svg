@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="372" viewBox="0 0 500 372" role="img" aria-labelledby="title description">
+<!-- Generated from source/ by brewmdm-docs scripts/render_diagram.py; do not edit.
+     Embedded font: subset of Space Grotesk, (c) 2020 The Space Grotesk Project
+     Authors, SIL Open Font License 1.1, https://openfontlicense.org -->
+<title id="title">Agent core and protocol dependencies</title>
+<desc id="description">The brewmdm-protocol package is pinned by commit. BrewMDMBuild and BrewMDMInventoryCore both use it, and ship together in BrewMDMAgentCore as an immutable Git tag. BrewMDM agent products use both libraries, and keep a direct protocol pin that matches the revision in the core package.</desc>
+<style>@font-face{font-family:"Space Grotesk";font-weight:400 600;src:url(data:font/woff2;base64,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) format("woff2")}
+svg{--ground:#f2f7f7;--rule:#d0e2e2;--card:#fff;--ink:#102e2e;--soft:#405d5d;--line:#667f79;
+--main:#00645c;--teal:#003f40;--on:#fff;--onsoft:#d6efeb;--mint:#d3f3ec;--amber:#fff0d6;--amberline:#b4792b}
+@media (prefers-color-scheme:dark){svg{--ground:#07191c;--rule:#25484b;--card:#1b3439;--ink:#f6fcf3;
+--soft:#b4cdc8;--line:#7b9993;--main:#65e6cb;--teal:#8cebd2;--on:#003532;--onsoft:#003532;
+--mint:#143d3d;--amber:#462f16;--amberline:#ffbf47}}
+text{font-family:"Space Grotesk",system-ui,sans-serif;fill:var(--ink);text-anchor:middle}
+.t{font-size:15px;font-weight:600}.s{font-size:13px;font-weight:600}.d{font-size:13px;fill:var(--soft)}.l{font-size:13px}
+.f{font-size:13px;font-weight:600;text-anchor:start;fill:var(--soft)}
+.ground{fill:var(--ground);stroke:var(--rule)}
+.frame{fill:none;stroke:var(--line);stroke-width:1.5}
+.box{fill:var(--card);stroke:var(--line);stroke-width:1.25}
+.accent .box{fill:var(--mint);stroke:var(--main)}.core .box{fill:var(--teal);stroke:var(--teal)}
+.core .t,.core .s{fill:var(--on)}.core .d{fill:var(--onsoft)}
+.trust .box{fill:var(--amber);stroke:var(--amberline)}
+.store .box{stroke:var(--main);stroke-width:2.5}
+.start{fill:var(--ink)}.life{stroke:var(--line);stroke-dasharray:3 5}
+.e{fill:none;stroke:var(--line);stroke-width:1.75}.e.main{stroke:var(--main);stroke-width:2.5}
+.e.trust{stroke:var(--amberline)}.e.dashed{stroke-dasharray:6 5}
+.h{fill:none;stroke:var(--ground);stroke-width:7}
+.m{fill:var(--line)}.m.main{fill:var(--main)}.m.trust{fill:var(--amberline)}
+.mask{fill:var(--ground)}
+</style>
+<defs>
+<marker id="plain" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m plain" d="M0 0 10 5 0 10z"/></marker>
+<marker id="main" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m main" d="M0 0 10 5 0 10z"/></marker>
+<marker id="trust" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m trust" d="M0 0 10 5 0 10z"/></marker>
+<marker id="dashed" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m dashed" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="ground" x=".5" y=".5" width="499" height="371" rx="16"/>
+<rect class="frame" x="14" y="128" width="398" height="112" rx="16"/>
+<text class="f" x="60" y="148">BrewMDMAgentCore (immutable Git tag)</text>
+<path class="h" d="M50.015 76L49.995 162"/>
+<path class="e plain" d="M50.015 76L49.995 162" marker-end="url(#plain)"/>
+<path class="h" d="M333.99 76L334.006 162"/>
+<path class="e plain" d="M333.99 76L334.006 162" marker-end="url(#plain)"/>
+<path class="h" d="M111 222L110.996 300"/>
+<path class="e plain" d="M111 222L110.996 300" marker-end="url(#plain)"/>
+<path class="h" d="M302 222L302.012 300"/>
+<path class="e plain" d="M302 222L302.012 300" marker-end="url(#plain)"/>
+<path class="h" d="M398 48L446 48Q454 48 454 56L454 317Q454 325 446 325L353 325"/>
+<path class="e dashed" d="M398 48L446 48Q454 48 454 56L454 317Q454 325 446 325L353 325" marker-end="url(#dashed)"/>
+<g class="trust">
+<rect class="box" x="28" y="20" width="370" height="56" rx="12"/>
+<text class="t" x="213" y="45">brewmdm-protocol</text>
+<text class="d" x="213" y="61">pinned by commit</text>
+</g>
+<g class="core">
+<rect class="box" x="28" y="162" width="166" height="60" rx="12"/>
+<text class="t" x="111" y="197">BrewMDMBuild</text>
+</g>
+<g class="core">
+<rect class="box" x="206" y="162" width="192" height="60" rx="12"/>
+<text class="t" x="302" y="197">BrewMDMInventoryCore</text>
+</g>
+<g class="accent">
+<rect class="box" x="73" y="300" width="280" height="50" rx="12"/>
+<text class="t" x="213" y="330">BrewMDM agent products</text>
+</g>
+<rect class="mask" x="419.9" y="152" width="68.2" height="68" rx="4"/>
+<text class="l" x="454" y="166">Matching</text>
+<text class="l" x="454" y="182">direct</text>
+<text class="l" x="454" y="198">protocol</text>
+<text class="l" x="454" y="214">pin</text>
+</svg>

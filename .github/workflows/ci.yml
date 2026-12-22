@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# Agents pin this package by commit, so every push to main finishes its own run: non-pull-request
+# runs get a group of their own. A newer head still cancels the same pull request's older run.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every job runs on a standard GitHub-hosted image, because the repository is public and its pull
 # requests may come from forks. Darwin jobs use the Apple silicon macOS 27 image (the package needs

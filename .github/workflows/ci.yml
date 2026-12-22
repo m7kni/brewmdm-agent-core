@@ -79,7 +79,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
       - id: just
-        uses: rknightion/.github/.github/actions/setup-just@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
+        uses: rknightion/.github/.github/actions/setup-just@571c0bfab1c6e088a482cfcaa6d4a36737136b8e # v1.54.1
 
       - id: python
         uses: ./.github/actions/setup-policy-python

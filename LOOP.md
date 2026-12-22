@@ -25,6 +25,6 @@ None held. CI does not trigger documentation rebuilds.
 
 ## Documentation refresh
 
-The private documentation hub pulls `main` daily at 06:00 UTC. For an earlier refresh, a
-maintainer can use the hub's existing manual rebuild. Changes may take up to one scheduled cycle
-to appear. The documentation site remains access restricted.
+The documentation hub pulls `main` daily at 06:00 UTC. For an earlier refresh, a maintainer can
+use the hub's existing manual rebuild. Changes may take up to one scheduled cycle to appear.
+The documentation site is public.

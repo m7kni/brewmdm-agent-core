@@ -23,7 +23,7 @@ concurrency:
 jobs:
   actionlint:
     name: Workflow lint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Check out repository
@@ -64,7 +64,7 @@ jobs:
 
   policy:
     name: Package policy checks
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     outputs:
       policy: ${{ steps.policy.outcome }}
@@ -208,7 +208,7 @@ jobs:
     # The Swift image below exists for arm64 only, so this job takes the hosted Ubuntu arm64 image.
     # It is not a `container:` job: the workspace streams into the pinned image over stdin and the
     # gate runs there.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -261,7 +261,7 @@ jobs:
   # The ruleset requires a check named ci-success, so this aggregator reports under that name.
   gate:
     name: ci-success
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs:
       - actionlint
       - policy

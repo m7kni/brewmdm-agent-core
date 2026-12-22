@@ -79,7 +79,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
       - id: just
-        uses: rknightion/.github/.github/actions/setup-just@83276a5af512f579d91664ba17762c4d8cfe1319 # v1.52.3
+        uses: rknightion/.github/.github/actions/setup-just@372c8826a51ed14dd372725bb7fbe61ccb594250 # v1.54.0
 
       - uses: ./.github/actions/setup-policy-python
 
@@ -144,18 +144,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
-          ref: ef34c1e763b89b575e2642eae691987011974513
+          ref: 7f0642708a1e306bb7ff789448a36340e0367fc6
           fetch-depth: 0
-          path: .private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513
+          path: .private-dependencies/protocol-7f0642708a1e306bb7ff789448a36340e0367fc6
           persist-credentials: false
 
       - name: Configure immutable protocol mirror
         shell: bash
         run: |
           set -euo pipefail
-          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513"
+          protocol_root="$GITHUB_WORKSPACE/.private-dependencies/protocol-7f0642708a1e306bb7ff789448a36340e0367fc6"
           test "$(git -C "$protocol_root" rev-parse HEAD)" = \
-            'ef34c1e763b89b575e2642eae691987011974513'
+            '7f0642708a1e306bb7ff789448a36340e0367fc6'
           swift package config set-mirror \
             --original 'https://github.com/m7kni/brewmdm-protocol.git' \
             --mirror "file://$protocol_root"
@@ -206,17 +206,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: m7kni/brewmdm-protocol
-          ref: ef34c1e763b89b575e2642eae691987011974513
+          ref: 7f0642708a1e306bb7ff789448a36340e0367fc6
           fetch-depth: 0
-          path: .private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513
+          path: .private-dependencies/protocol-7f0642708a1e306bb7ff789448a36340e0367fc6
           persist-credentials: false
 
       - name: Verify the protocol pin
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C ".private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513" rev-parse HEAD)" = \
-            'ef34c1e763b89b575e2642eae691987011974513'
+          test "$(git -C ".private-dependencies/protocol-7f0642708a1e306bb7ff789448a36340e0367fc6" rev-parse HEAD)" = \
+            '7f0642708a1e306bb7ff789448a36340e0367fc6'
 
       - name: Run Linux package build and tests in the pinned Swift image
         shell: bash
@@ -227,7 +227,7 @@ jobs:
             mkdir -p /src && tar -xf - -C /src && cd /src
             swift package config set-mirror \
               --original "https://github.com/m7kni/brewmdm-protocol.git" \
-              --mirror "file:///src/.private-dependencies/protocol-ef34c1e763b89b575e2642eae691987011974513"
+              --mirror "file:///src/.private-dependencies/protocol-7f0642708a1e306bb7ff789448a36340e0367fc6"
             uname -a
             swift --version
             # One scratch path per variant: SwiftPM caches manifest evaluation, and a define that changed

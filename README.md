@@ -1,4 +1,4 @@
-# BrewMDM Agent Core - platform-neutral Swift package for BrewMDM agents
+# BrewMDM Agent Core - Swift package for Homebrew inventory on macOS and Linux
 
 [![CI](https://github.com/m7kni/brewmdm-agent-core/actions/workflows/ci.yml/badge.svg)](https://github.com/m7kni/brewmdm-agent-core/actions/workflows/ci.yml)
 [![Swift 6.2](https://img.shields.io/badge/Swift-6.2-003f40?style=flat&logo=swift&logoColor=8cebd2)](Package.swift)
@@ -12,18 +12,7 @@ BrewMDM Agent Core is the shared, platform-neutral Swift library package for [Br
 
 ## Architecture and dependency lockstep
 
-```mermaid
-flowchart LR
-    Protocol["brewmdm-protocol (pinned by commit SHA)"] --> Build["BrewMDMBuild"]
-    Protocol --> Inventory["BrewMDMInventoryCore"]
-    subgraph Core["BrewMDMAgentCore (immutable Git tag)"]
-        Build
-        Inventory
-    end
-    Build --> Agents["BrewMDM agent products"]
-    Inventory --> Agents
-    Protocol -. "matching direct revision pin" .-> Agents
-```
+![Agent core and protocol dependencies. The brewmdm-protocol package is pinned by commit. BrewMDMBuild and BrewMDMInventoryCore both use it, and ship together in BrewMDMAgentCore as an immutable Git tag. BrewMDM agent products use both libraries, and keep a direct protocol pin that matches the revision in the core package.](docs/assets/diagrams/dependency-lockstep.svg)
 
 Tags are the release surface for this package (there are no GitHub Releases). Each consuming agent selects an immutable core tag and retains a matching direct `BrewMDMProtocol` revision pin so build identity and protocol schemas stay in lockstep. See [docs/dependency-pinning.md](docs/dependency-pinning.md) for the authoritative pinning contract.
 
@@ -101,6 +90,10 @@ just privacy
 ```
 
 `Scripts/check.sh` runs the full Swift and policy verification gate (requiring the pinned `BrewMDMProtocol` mirror configured as in `.github/workflows/ci.yml`). CI verifies both `production` and `test` build variants on arm64 Linux and arm64 macOS.
+
+## About BrewMDM
+
+[BrewMDM](https://brewmdm.app/) is an open-source, self-hosted MDM for Mac, iPhone and iPad with Homebrew management built in. It is pre-release. See [what is built and what is planned](https://brewmdm.app/features/) and the [other BrewMDM repositories](https://github.com/brewmdm).
 
 ## Documentation and governance
 

@@ -33,8 +33,8 @@ jobs:
           WAIVER = /#\s*(zizmor|actionlint)\s*:/i
           # The input is meaningful only for these audited, immutable callees.
           HOSTED_REUSABLES = %w[
-            rknightion/.github/.github/workflows/ac-evidence.yml@83276a5af512f579d91664ba17762c4d8cfe1319
-            rknightion/.github/.github/workflows/pr-metadata.yml@83276a5af512f579d91664ba17762c4d8cfe1319
+            rknightion/.github/.github/workflows/ac-evidence.yml@372c8826a51ed14dd372725bb7fbe61ccb594250
+            rknightion/.github/.github/workflows/pr-metadata.yml@372c8826a51ed14dd372725bb7fbe61ccb594250
           ].freeze
           # The only jobs that may take a hosted label other than ubuntu-24.04, by workflow and job id.
           SPECIAL_RUNNERS = {

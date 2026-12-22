@@ -39,8 +39,8 @@ protocol revision equals the product's own direct protocol pin, and never
 `v0.1.0`. Compare the tag's embedded revision with the product pin before
 selecting it; list the available tags with `git tag -l` in this repository.
 
-**`v0.1.0` is superseded and must not be selected by any product — Rob,
-2026-08-23.** It remains published and immutable at `9b9acf8`; it is not
+**`v0.1.0` is superseded and must not be selected by any product (decided
+2026-08-23).** It remains published and immutable at `9b9acf8`; it is not
 retagged, moved or deleted. It is superseded because `c495786` fixed a latent
 defect in the manifest it froze: the compiled-revision define retyped the
 protocol SHA instead of interpolating `protocolRevision`, so repinning the
@@ -64,7 +64,7 @@ mean no such pin or manifest existed then; they are not permission to create one
 
 | Repository | Core pin paths currently present | Package and release workflow paths currently present |
 | --- | --- | --- |
-| `m7kni/brewmdm-agent-core` | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `Scripts/check-package-policy.sh` (+ its `.test.sh`); `Sources/BrewMDMBuild/BrewMDMAgentBuild.swift` — 15 exact-revision occurrences in 6 files at the wave-71 repin. Count live, never trust this number. | `Package.swift` and `Package.resolved`; CI exists (`.github/workflows/ci.yml`, itself carrying 8 of the pin occurrences); no release workflow. |
+| `m7kni/brewmdm-agent-core` | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `Scripts/check-package-policy.sh` (+ its `.test.sh`); `Sources/BrewMDMBuild/BrewMDMAgentBuild.swift` — 15 exact-revision occurrences in 6 files at one earlier repin. Count live, never trust this number. | `Package.swift` and `Package.resolved`; CI exists (`.github/workflows/ci.yml`, itself carrying 8 of the pin occurrences); no release workflow. |
 | `m7kni/brewmdm-macos-agent` | `Package.swift` (tag, not revision); `Package.resolved`; `.github/workflows/ci.yml` (three agent-core checkouts, 17 occurrences); `.github/workflows/release-package.yml` (5); `Scripts/check-ci-policy.sh` (+ its `.test.sh`); `Scripts/check-release-workflow-policy.sh` (+ its `.test.sh`). 27 exact-revision occurrences in 7 files at the v0.1.6 repin. Count live, never trust this number. **A manifest-only repin leaves the packaging gate red**: CI resolves the manifest's revision and then finds no checkout at it, and only that job fails. After any repin, grep the previous revision across the whole checkout; the count must be zero before the commit. | `Package.swift`; `Package.resolved`; `.github/workflows/ci.yml`; `.github/workflows/release-package.yml` |
 | `m7kni/brewmdm-linux-agent` | `Package.swift` (selects a core tag); `Package.resolved`. | `Package.swift`, `Package.resolved` and `.github/workflows/ci.yml` present; `.github/workflows/release-package.yml` absent. |
 

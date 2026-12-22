@@ -2,11 +2,7 @@
 
 The package has two library targets and one shared protocol dependency:
 
-```text
-BrewMDMBuild -----------┐
-                        ├── BrewMDMProtocol
-BrewMDMInventoryCore ---┘
-```
+![Package dependencies. The two library targets, BrewMDMBuild and BrewMDMInventoryCore, both depend on BrewMDMProtocol.](assets/diagrams/package-dependencies.svg)
 
 The dependency is declared by revision in `Package.swift`. The package
 manifest also derives the compiled protocol-revision define from that one

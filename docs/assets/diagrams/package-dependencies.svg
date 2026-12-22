@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="190" viewBox="0 0 480 190" role="img" aria-labelledby="title description">
+<!-- Generated from source/ by brewmdm-docs scripts/render_diagram.py; do not edit.
+     Embedded font: subset of Space Grotesk, (c) 2020 The Space Grotesk Project
+     Authors, SIL Open Font License 1.1, https://openfontlicense.org -->
+<title id="title">Package dependencies</title>
+<desc id="description">The two library targets, BrewMDMBuild and BrewMDMInventoryCore, both depend on BrewMDMProtocol.</desc>
+<style>@font-face{font-family:"Space Grotesk";font-weight:400 600;src:url(data:font/woff2;base64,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) format("woff2")}
+svg{--ground:#f2f7f7;--rule:#d0e2e2;--card:#fff;--ink:#102e2e;--soft:#405d5d;--line:#667f79;
+--main:#00645c;--teal:#003f40;--on:#fff;--onsoft:#d6efeb;--mint:#d3f3ec;--amber:#fff0d6;--amberline:#b4792b}
+@media (prefers-color-scheme:dark){svg{--ground:#07191c;--rule:#25484b;--card:#1b3439;--ink:#f6fcf3;
+--soft:#b4cdc8;--line:#7b9993;--main:#65e6cb;--teal:#8cebd2;--on:#003532;--onsoft:#003532;
+--mint:#143d3d;--amber:#462f16;--amberline:#ffbf47}}
+text{font-family:"Space Grotesk",system-ui,sans-serif;fill:var(--ink);text-anchor:middle}
+.t{font-size:15px;font-weight:600}.s{font-size:13px;font-weight:600}.d{font-size:13px;fill:var(--soft)}.l{font-size:13px}
+.f{font-size:13px;font-weight:600;text-anchor:start;fill:var(--soft)}
+.ground{fill:var(--ground);stroke:var(--rule)}
+.frame{fill:none;stroke:var(--line);stroke-width:1.5}
+.box{fill:var(--card);stroke:var(--line);stroke-width:1.25}
+.accent .box{fill:var(--mint);stroke:var(--main)}.core .box{fill:var(--teal);stroke:var(--teal)}
+.core .t,.core .s{fill:var(--on)}.core .d{fill:var(--onsoft)}
+.trust .box{fill:var(--amber);stroke:var(--amberline)}
+.store .box{stroke:var(--main);stroke-width:2.5}
+.start{fill:var(--ink)}.life{stroke:var(--line);stroke-dasharray:3 5}
+.e{fill:none;stroke:var(--line);stroke-width:1.75}.e.main{stroke:var(--main);stroke-width:2.5}
+.e.trust{stroke:var(--amberline)}.e.dashed{stroke-dasharray:6 5}
+.h{fill:none;stroke:var(--ground);stroke-width:7}
+.m{fill:var(--line)}.m.main{fill:var(--main)}.m.trust{fill:var(--amberline)}
+.mask{fill:var(--ground)}
+</style>
+<defs>
+<marker id="plain" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m plain" d="M0 0 10 5 0 10z"/></marker>
+<marker id="main" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m main" d="M0 0 10 5 0 10z"/></marker>
+<marker id="trust" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m trust" d="M0 0 10 5 0 10z"/></marker>
+<marker id="dashed" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path class="m dashed" d="M0 0 10 5 0 10z"/></marker>
+</defs>
+<rect class="ground" x=".5" y=".5" width="479" height="189" rx="16"/>
+<path class="h" d="M125 66L125 87Q125 95 133 95L190 95Q198 95 198 103L198 124"/>
+<path class="e plain" d="M125 66L125 87Q125 95 133 95L190 95Q198 95 198 103L198 124" marker-end="url(#plain)"/>
+<path class="h" d="M355 66L355 87Q355 95 347 95L290 95Q282 95 282 103L282 124"/>
+<path class="e plain" d="M355 66L355 87Q355 95 347 95L290 95Q282 95 282 103L282 124" marker-end="url(#plain)"/>
+<g class="core">
+<rect class="box" x="20" y="20" width="210" height="46" rx="12"/>
+<text class="t" x="125" y="48">BrewMDMBuild</text>
+</g>
+<g class="core">
+<rect class="box" x="250" y="20" width="210" height="46" rx="12"/>
+<text class="t" x="355" y="48">BrewMDMInventoryCore</text>
+</g>
+<g class="trust">
+<rect class="box" x="135" y="124" width="210" height="46" rx="12"/>
+<text class="t" x="240" y="152">BrewMDMProtocol</text>
+</g>
+</svg>

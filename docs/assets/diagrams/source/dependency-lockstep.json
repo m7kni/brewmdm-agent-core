@@ -1,0 +1,66 @@
+{
+  "title": "Agent core and protocol dependencies",
+  "description": "The brewmdm-protocol package is pinned by commit. BrewMDMBuild and BrewMDMInventoryCore both use it, and ship together in BrewMDMAgentCore as an immutable Git tag. BrewMDM agent products use both libraries, and keep a direct protocol pin that matches the revision in the core package.",
+  "size": [500, 372],
+  "frames": [
+    {
+      "label": "BrewMDMAgentCore (immutable Git tag)",
+      "box": [14, 128, 398, 112],
+      "at": [60, 148]
+    }
+  ],
+  "boxes": [
+    {
+      "id": "proto",
+      "kind": "trust",
+      "label": "brewmdm-protocol",
+      "detail": "pinned by commit",
+      "box": [28, 20, 370, 56]
+    },
+    {
+      "id": "build",
+      "kind": "core",
+      "label": "BrewMDMBuild",
+      "box": [28, 162, 166, 60]
+    },
+    {
+      "id": "inv",
+      "kind": "core",
+      "label": "BrewMDMInventoryCore",
+      "box": [206, 162, 192, 60]
+    },
+    {
+      "id": "agents",
+      "kind": "accent",
+      "label": "BrewMDM agent products",
+      "box": [73, 300, 280, 50]
+    }
+  ],
+  "arrows": [
+    {
+      "from": "proto.bottom@0.0595",
+      "to": "build.top@0.1325"
+    },
+    {
+      "from": "proto.bottom@0.827",
+      "to": "inv.top@0.6667"
+    },
+    {
+      "from": "build.bottom",
+      "to": "agents.top@0.1357"
+    },
+    {
+      "from": "inv.bottom",
+      "to": "agents.top@0.8179"
+    },
+    {
+      "from": "proto.right",
+      "to": "agents.right",
+      "label": "Matching direct protocol pin",
+      "at": [454, 186],
+      "via": 454,
+      "width": 74,
+      "kind": "dashed"
+    }
+  ]
+}

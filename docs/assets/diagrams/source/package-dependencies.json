@@ -1,0 +1,35 @@
+{
+  "title": "Package dependencies",
+  "description": "The two library targets, BrewMDMBuild and BrewMDMInventoryCore, both depend on BrewMDMProtocol.",
+  "size": [480, 190],
+  "boxes": [
+    {
+      "id": "build",
+      "kind": "core",
+      "label": "BrewMDMBuild",
+      "box": [20, 20, 210, 46]
+    },
+    {
+      "id": "inv",
+      "kind": "core",
+      "label": "BrewMDMInventoryCore",
+      "box": [250, 20, 210, 46]
+    },
+    {
+      "id": "proto",
+      "kind": "trust",
+      "label": "BrewMDMProtocol",
+      "box": [135, 124, 210, 46]
+    }
+  ],
+  "arrows": [
+    {
+      "from": "build.bottom",
+      "to": "proto.top@0.3"
+    },
+    {
+      "from": "inv.bottom",
+      "to": "proto.top@0.7"
+    }
+  ]
+}

@@ -107,8 +107,10 @@ repin changes the protocol revision.
    consumer's resolved core revision, and the tag's `protocolRevision` with
    the consumer's direct protocol revision.
 3. Confirm the consumer's `Package.resolved` records the same protocol
-   revision with identity `protocol`. Keep the legacy protocol URL unchanged
-   in a repin; changing it independently changes SwiftPM package identity.
+   revision with identity `brewmdm-protocol` and the URL
+   `https://github.com/m7kni/brewmdm-protocol.git`. A core release made before
+   that URL change declares the old one, so an agent that selects it keeps a
+   mirror for each origin until it repins.
    Where CI checks out the core or protocol separately, check the full
    commit SHA there too.
 

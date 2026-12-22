@@ -25,7 +25,7 @@ let package = Package(
     ],
     dependencies: [
         .package(
-            url: "https://github.com/brewmdm/protocol.git",
+            url: "https://github.com/m7kni/brewmdm-protocol.git",
             revision: protocolRevision
         ),
     ],
@@ -33,14 +33,14 @@ let package = Package(
         .target(
             name: "BrewMDMBuild",
             dependencies: [
-                .product(name: "BrewMDMProtocol", package: "protocol"),
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
             ],
             swiftSettings: variantSwiftSettings
         ),
         .target(
             name: "BrewMDMInventoryCore",
             dependencies: [
-                .product(name: "BrewMDMProtocol", package: "protocol"),
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
             ]
         ),
         .testTarget(name: "BrewMDMBuildTests", dependencies: ["BrewMDMBuild"]),
@@ -48,7 +48,7 @@ let package = Package(
             name: "BrewMDMInventoryCoreTests",
             dependencies: [
                 "BrewMDMInventoryCore",
-                .product(name: "BrewMDMProtocol", package: "protocol"),
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
             ],
             exclude: ["Fixtures"]
         ),

@@ -38,10 +38,10 @@ struct BrewMDMAgentBuildTests {
     func selectsExpectedProtocolPin() {
         let revision = String(repeating: "a", count: 40)
         let otherRevision = String(repeating: "b", count: 40)
-        func pin(_ identity: String, at location: String = "https://github.com/brewmdm/protocol.git") -> Resolution.Pin {
+        func pin(_ identity: String, at location: String = "https://github.com/m7kni/brewmdm-protocol.git") -> Resolution.Pin {
             .init(identity: identity, kind: "remoteSourceControl", location: location, state: .init(revision: revision))
         }
-        let canonical = pin("protocol")
+        let canonical = pin("brewmdm-protocol")
         let mirror = pin("protocol-\(revision)")
         let wrongLocation = pin("protocol-\(revision)", at: "file:///tmp/protocol-\(revision)")
 
@@ -75,13 +75,13 @@ private struct Resolution: Decodable {
         let state: State
 
         var hasProtocolIdentity: Bool {
-            identity == "protocol" || identity == "protocol-\(state.revision)"
+            identity == "brewmdm-protocol" || identity == "protocol-\(state.revision)"
         }
     }
     let pins: [Pin]
 
     var protocolPin: Pin? {
-        let originalLocation = "https://github.com/brewmdm/protocol.git"
+        let originalLocation = "https://github.com/m7kni/brewmdm-protocol.git"
         // SwiftPM writes the mirror basename as the identity but stores the original URL.
         let candidates = pins.filter { $0.location == originalLocation || $0.hasProtocolIdentity }
         guard candidates.count == 1, let pin = candidates.first,

@@ -42,6 +42,7 @@ typecheck:
     uv run --locked ty check
 
 test:
+    Scripts/check-ci-concurrency.test.sh
     Scripts/check-package-policy.test.sh
     Scripts/check-build-variant-consistency.test.sh
 

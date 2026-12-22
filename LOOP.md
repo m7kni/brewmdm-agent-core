@@ -5,7 +5,8 @@ ci-required: ci-success
 guarded-paths: .github/workflows/**, justfile, LOOP.md
 landing: pr
 
-Use the platform gates in `AGENTS.md` and CI. Do not tag a documentation-only change.
+Use the platform gates in `AGENTS.md` and CI. Every pull request job runs on a standard
+GitHub-hosted image (see `.github/hosted-ci.md`); never add a self-hosted label. Do not tag a documentation-only change.
 
 In a loop run, this overrides `AGENTS.md`'s local `just check` / `Scripts/check.sh` instructions:
 before pushing, changed-file formatting and light lint only (`git diff --check`, `ruff format`/
@@ -17,3 +18,13 @@ without waiting in draft for red proofs (run any red proof in parallel), do not 
 merge run between landings (check `main` and stop landing only if `main` goes red), and do not
 re-sync branches on unrelated `main` moves (re-sync only for conflicts, overlapping files or
 protocol repins).
+
+## Credentials
+
+None held. CI does not trigger documentation rebuilds.
+
+## Documentation refresh
+
+The documentation hub pulls `main` daily at 06:00 UTC. For an earlier refresh, a maintainer can
+use the hub's existing manual rebuild. Changes may take up to one scheduled cycle to appear.
+The documentation site is public.

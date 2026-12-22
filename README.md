@@ -1,4 +1,4 @@
-# BrewMDM Agent Core - platform-neutral Swift package for BrewMDM agents
+# BrewMDM Agent Core - Swift package for Homebrew inventory on macOS and Linux
 
 [![CI](https://github.com/m7kni/brewmdm-agent-core/actions/workflows/ci.yml/badge.svg)](https://github.com/m7kni/brewmdm-agent-core/actions/workflows/ci.yml)
 [![Swift 6.2](https://img.shields.io/badge/Swift-6.2-003f40?style=flat&logo=swift&logoColor=8cebd2)](Package.swift)
@@ -101,6 +101,10 @@ just privacy
 ```
 
 `Scripts/check.sh` runs the full Swift and policy verification gate (requiring the pinned `BrewMDMProtocol` mirror configured as in `.github/workflows/ci.yml`). CI verifies both `production` and `test` build variants on arm64 Linux and arm64 macOS.
+
+## About BrewMDM
+
+[BrewMDM](https://brewmdm.app/) is an open-source, self-hosted MDM for Mac, iPhone and iPad with Homebrew management built in. It is pre-release. See [what is built and what is planned](https://brewmdm.app/features/) and the [other BrewMDM repositories](https://github.com/brewmdm).
 
 ## Documentation and governance
 

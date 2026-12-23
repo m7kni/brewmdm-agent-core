@@ -1,3 +1,8 @@
+---
+kind: reference
+reader: integrator
+---
+
 # Shared agent-core dependency pinning
 
 Status: extraction-release contract. This document freezes the dependency

@@ -3,5 +3,13 @@
   "extends": [
     "local>m7kni/renovate-config"
   ],
-  "prFooter": "Task: none, dependency update"
+  "prFooter": "Task: none, dependency update",
+  "packageRules": [
+    {
+      "description": "Hosted runner labels move by hand, with the workflow policy. The policy, actionlint and the route check in pr-metadata.yml accept ubuntu-24.04 labels only.",
+      "matchDatasources": ["github-runners"],
+      "matchPackageNames": ["ubuntu"],
+      "enabled": false
+    }
+  ]
 }

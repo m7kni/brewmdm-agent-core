@@ -1,11 +1,11 @@
 {
   "files": {
-    ".github/docs-style.md": "1f438d4e1c3318f21070cddd8cc80fbb45f9e9843f90e5e7245fe95b99cca038",
+    ".github/docs-style.md": "3b8f03a341b55fa08500c17bb95f332b7307dd02d1bd07b6307e1f3bbb40c353",
     ".github/privacy/identifier-patterns.txt": "85cadcfb81ec1dae95543723e6d6eed80fcbd0a4eed4ce2f9ec32acecd42971f",
     ".github/privacy/sweep": "d4959d1b52bb479d7008afbda1f95f2c494c7f128e91b52d67c04a1b27839341"
   },
   "ref": "main",
   "schema": 1,
-  "sha": "68413874d76bd1bb2d835a105de953b7e1b5bfa2",
+  "sha": "43ae150aec39e78042ae49111ae2dec94494efae",
   "source": "rknightion/.github"
 }

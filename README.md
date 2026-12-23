@@ -85,10 +85,16 @@ Those boundaries remain with the product repository that ships the endpoint bina
 ## Local checks
 
 ```sh
-# Python tooling, formatting, type checks, and package-policy fixture suites
-uv sync --locked && just check
+# Once: install the pre-push hook and the locked Python tooling
+just setup
 
-# Privacy sweep over branch additions
+# What the hook runs, after the privacy sweep: formatting, type checks and policy suites
+just check-fast
+
+# Privacy sweep, SwiftLint and Swift format (on PATH or in Docker) and the above
+just check
+
+# The privacy sweep over branch additions, on its own
 just privacy
 ```
 

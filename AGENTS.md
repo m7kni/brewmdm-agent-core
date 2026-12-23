@@ -38,8 +38,11 @@ release it selects; a mismatch compiles fine and drifts silently. Re-exporting p
 
 ## Task interface
 
-`Scripts/check.sh` is the full gate, including the Swift checks and the independent privacy sweep
-for local runs. `just check` runs the locked Python checks and both package policy fixture suites.
+`Scripts/check.sh` is the full gate, including the Swift checks. `just check`, which it runs
+locally, covers the privacy sweep, lint, the locked Python checks and the policy fixture suites.
+`just setup` installs a `.githooks/pre-push` hook that runs `just privacy` and then
+`just check-fast` (the hosted policy checks, with no Swift build or container); it does not
+replace the gate.
 When changing what the package-policy or build-variant-consistency scripts assert, run their
 `.test.sh` too, or a weakened policy passes itself. Run both policy fixture suites on a repin.
 

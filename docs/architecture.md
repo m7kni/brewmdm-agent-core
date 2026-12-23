@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: integrator
+---
+
 # Architecture and use
 
 The package has five library targets. Each uses `BrewMDMProtocol`.

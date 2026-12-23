@@ -8,8 +8,19 @@ swift_lint_paths := 'Sources Tests'
 swiftlint_check := 'swiftlint lint --strict --no-cache --config .swiftlint.yml Sources Tests'
 swift_format_check := 'swift format lint --strict --recursive --configuration .swift-format Sources Tests'
 
-check: fmt-check lint typecheck test
+# Install the pre-push hook and the locked Python tools.
+[group('setup')]
+setup:
+    if git rev-parse --git-dir >/dev/null 2>&1; then git config core.hooksPath .githooks; fi
+    uv sync --locked
+
+[group('check')]
+check: privacy fmt-check lint typecheck test
     git diff --check
+
+# The fast pre-push tier: the hosted policy checks, with no Swift build or container.
+[group('check')]
+check-fast: _ci-host
 
 fmt:
     uv run --locked ruff format .
@@ -45,6 +56,7 @@ test:
     Scripts/check-ci-concurrency.test.sh
     Scripts/check-package-policy.test.sh
     Scripts/check-build-variant-consistency.test.sh
+    Scripts/check-local-gates.test.sh
 
 # Sweep the lines this branch adds for identifiers that must not be published.
 [group('check')]

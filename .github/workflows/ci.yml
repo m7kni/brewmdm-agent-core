@@ -201,10 +201,11 @@ jobs:
           BREWMDM_POLICY_PYTHON: ${{ steps.python.outputs.python }}
         run: |
           set -euo pipefail
-          # Runner slots can share TMPDIR. Keep both SwiftPM scratch paths private to this job.
-          swiftpm_root="$(mktemp -d "${RUNNER_TEMP:?}/agent-core-swiftpm.XXXXXX")"
-          export LINUX_NEUTRAL_SWIFTPM_SCRATCH="$swiftpm_root/linux-neutral"
-          export BREWMDM_SWIFTPM_SCRATCH_PATH="$swiftpm_root/package"
+          # Runner slots can share TMPDIR. Keep the SwiftPM scratch path private to this job, and use it
+          # for both the target builds and the tests, which then compile the dependencies once.
+          swiftpm_scratch="$(mktemp -d "${RUNNER_TEMP:?}/agent-core-swiftpm.XXXXXX")"
+          export LINUX_NEUTRAL_SWIFTPM_SCRATCH="$swiftpm_scratch"
+          export BREWMDM_SWIFTPM_SCRATCH_PATH="$swiftpm_scratch"
           : "${BREWMDM_POLICY_PYTHON:?}"
           Scripts/check.sh
 

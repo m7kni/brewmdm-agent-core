@@ -169,11 +169,13 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
     }
 
     func testDecodeCatalogueMetadataSelectsCompiledBottleFromMultiTagFeed() throws {
+        let files = ["all", "arm64_golden_gate", "golden_gate", "arm64_linux", "x86_64_linux"]
+            .map { #""\#($0)":{"sha256":"ignored"}"# }.joined(separator: ",")
         let source = #"""
             {"formulae":[{
               "name":"wget","tap":"homebrew/core","full_name":"wget",
               "versions":{"stable":"1.25.0","bottle":true},
-              "bottle":{"stable":{"files":{"all":{"sha256":"ignored"},"\#(expectedCatalogueBottleTag)":{"sha256":"selected"}}}},
+              "bottle":{"stable":{"files":{\#(files)}}},
               "installed":[],"linked_keg":null,"keg_only":false,"pinned":false,"outdated":false
             }],"casks":[]}
             """#
@@ -200,7 +202,7 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
     /// A server refuses a whole report that holds one tag its protocol does not know, so every tag
     /// this package can send must be valid in the protocol revision that it selects.
     func testReportedBottleTagsAreValidInTheSelectedProtocol() throws {
-        for tag in ["all", expectedCatalogueBottleTag] {
+        for tag in Set(["all", expectedCatalogueBottleTag]) {
             let source = #"""
                 {"formulae":[{
                   "name":"wget","tap":"homebrew/core","full_name":"wget",
@@ -665,9 +667,11 @@ private var expectedCatalogueArchitecture: String {
     #endif
 }
 
-/// The package needs macOS 27, so its bottle is the one that every supported Mac pours first.
+/// The package needs macOS 27, so its bottle is the one that every supported Apple silicon Mac pours
+/// first. An Intel Mac reports only `all`, because the protocol names no Intel macOS bottle.
 private var expectedCatalogueBottleTag: String {
-    "\(expectedCatalogueArchitecture)_\(expectedCataloguePlatform == "macos" ? "golden_gate" : "linux")"
+    guard expectedCataloguePlatform == "macos" else { return "\(expectedCatalogueArchitecture)_linux" }
+    return expectedCatalogueArchitecture == "arm64" ? "arm64_golden_gate" : "all"
 }
 
 extension XCTestCase {

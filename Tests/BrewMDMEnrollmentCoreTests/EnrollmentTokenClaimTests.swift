@@ -72,6 +72,14 @@ struct EnrollmentTokenClaimTests {
         #expect(await transport.claimCount() == 0)
     }
 
+    @Test("the server's refusal message is reported as a refused token")
+    func refusalMessageRefusesTheToken() async throws {
+        let refusal = #"{"messageType":"preauthorized-claim-refused","protocolVersion":2,"reason":"authorization-refused"}"#
+        await #expect(throws: EnrollmentTransportError.tokenRefused) {
+            _ = try await begin(transport: TokenClaimTransport(status: 403, responseBody: Data(refusal.utf8)))
+        }
+    }
+
     @Test("a malformed answer to a token claim is retryable", arguments: [200, 201], ["", "{}", "<html></html>"])
     func malformedClaimIsRetryable(_ status: Int, _ body: String) async throws {
         await #expect(throws: EnrollmentTransportError.retryable(.preapproval)) {

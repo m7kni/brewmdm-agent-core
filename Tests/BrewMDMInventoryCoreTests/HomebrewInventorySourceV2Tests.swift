@@ -169,11 +169,13 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
     }
 
     func testDecodeCatalogueMetadataSelectsCompiledBottleFromMultiTagFeed() throws {
+        let files = ["all", "arm64_golden_gate", "golden_gate", "arm64_linux", "x86_64_linux"]
+            .map { #""\#($0)":{"sha256":"ignored"}"# }.joined(separator: ",")
         let source = #"""
             {"formulae":[{
               "name":"wget","tap":"homebrew/core","full_name":"wget",
               "versions":{"stable":"1.25.0","bottle":true},
-              "bottle":{"stable":{"files":{"all":{"sha256":"ignored"},"\#(expectedCatalogueBottleTag)":{"sha256":"selected"}}}},
+              "bottle":{"stable":{"files":{\#(files)}}},
               "installed":[],"linked_keg":null,"keg_only":false,"pinned":false,"outdated":false
             }],"casks":[]}
             """#
@@ -182,7 +184,8 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
         XCTAssertEqual(metadata.map(\.availability), [expectedFormulaAvailability(hasBottle: true)])
     }
 
-    func testDecodeCatalogueMetadataTreatsUniversalOnlyBottleAsUnavailableForTarget() throws {
+    /// Homebrew pours an `all` bottle on every platform when the formula has no bottle for this one.
+    func testDecodeCatalogueMetadataReportsUniversalOnlyBottle() throws {
         let source = #"""
             {"formulae":[{
               "name":"wget","tap":"homebrew/core","full_name":"wget",
@@ -193,7 +196,35 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
             """#
 
         let metadata = try HomebrewInventorySourceV2.decodeCatalogueMetadata(Data(source.utf8))
-        XCTAssertEqual(metadata.map(\.availability), [expectedFormulaAvailability(hasBottle: false)])
+        XCTAssertEqual(metadata.map(\.availability), [expectedFormulaAvailability(hasBottle: true, tag: "all")])
+    }
+
+    /// A server refuses a whole report that holds one tag its protocol does not know, so every tag
+    /// this package can send must be valid in the protocol revision that it selects.
+    func testReportedBottleTagsAreValidInTheSelectedProtocol() throws {
+        for tag in Set(["all", expectedCatalogueBottleTag]) {
+            let source = #"""
+                {"formulae":[{
+                  "name":"wget","tap":"homebrew/core","full_name":"wget",
+                  "versions":{"stable":"1.25.0","bottle":true},
+                  "bottle":{"stable":{"files":{"\#(tag)":{"sha256":"ignored"}}}},
+                  "installed":[],"linked_keg":null,"keg_only":false,"pinned":false,"outdated":false
+                }],"casks":[]}
+                """#
+            let metadata = try HomebrewInventorySourceV2.decodeCatalogueMetadata(Data(source.utf8))
+            XCTAssertEqual(metadata.map(\.availability.bottleTag), [tag])
+            XCTAssertNoThrow(
+                try HomebrewInventoryConformance.validate(
+                    HomebrewInventoryContentV2(
+                        hashRevision: HomebrewInventoryProtocolV2.contentHashRevision,
+                        installed: .init(
+                            hashRevision: HomebrewInventoryProtocolV1.contentHashRevision,
+                            sourceFormat: HomebrewInventoryProtocolV1.sourceFormat, formulae: [], casks: []),
+                        outdated: .init(
+                            sourceFormat: HomebrewInventoryProtocolV2.outdatedSourceFormat, formulae: [], casks: []),
+                        catalogueMetadata: metadata
+                    )), tag)
+        }
     }
 
     func testDecodeCatalogueMetadataTreatsAnotherTargetBottleAsUnavailable() throws {
@@ -609,13 +640,14 @@ private var expectedCaskAvailability: HomebrewInventoryCatalogueAvailabilityV2 {
 }
 
 private func expectedFormulaAvailability(
-    hasBottle: Bool
+    hasBottle: Bool,
+    tag: String = expectedCatalogueBottleTag
 ) -> HomebrewInventoryCatalogueAvailabilityV2 {
     .init(
         platform: expectedCataloguePlatform,
         architecture: expectedCatalogueArchitecture,
         status: hasBottle ? "bottle" : "no-bottle",
-        bottleTag: hasBottle ? expectedCatalogueBottleTag : nil
+        bottleTag: hasBottle ? tag : nil
     )
 }
 
@@ -635,11 +667,11 @@ private var expectedCatalogueArchitecture: String {
     #endif
 }
 
+/// The package needs macOS 27, so its bottle is the one that every supported Apple silicon Mac pours
+/// first. An Intel Mac reports only `all`, because the protocol names no Intel macOS bottle.
 private var expectedCatalogueBottleTag: String {
-    if expectedCataloguePlatform == "macos", expectedCatalogueArchitecture == "x86_64" {
-        return "tahoe"
-    }
-    return "\(expectedCatalogueArchitecture)_\(expectedCataloguePlatform == "macos" ? "tahoe" : "linux")"
+    guard expectedCataloguePlatform == "macos" else { return "\(expectedCatalogueArchitecture)_linux" }
+    return expectedCatalogueArchitecture == "arm64" ? "arm64_golden_gate" : "all"
 }
 
 extension XCTestCase {

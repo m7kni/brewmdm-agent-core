@@ -27,7 +27,7 @@ test -f "$resolved" || fail "resolved file not found: $resolved"
 python=${BREWMDM_POLICY_PYTHON:-python3}
 command -v "$python" >/dev/null 2>&1 || fail 'python3 is required to validate Package.resolved'
 
-revision='7f0642708a1e306bb7ff789448a36340e0367fc6'
+revision='750613f8d41bec6b3d9b46e67cb233260fa8bfe8'
 url='https://github.com/m7kni/brewmdm-protocol.git'
 
 test "$(head -n 1 "$manifest")" = '// swift-tools-version: 6.2' \

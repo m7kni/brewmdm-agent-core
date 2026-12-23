@@ -3,8 +3,10 @@
 The platform-neutral Swift core both BrewMDM agent products consume as an **immutable tagged
 package**. No product hosts it or may substitute a local path dependency.
 
-Two library products only: `BrewMDMBuild` and `BrewMDMInventoryCore`. Nothing macOS-specific belongs
-here: no signing, packaging, notarisation, launchd, Keychain or XPC; such changes belong in the product repo.
+Four library products only: `BrewMDMBuild`, `BrewMDMDeviceProof`, `BrewMDMEnrollmentCore` and
+`BrewMDMInventoryCore`. Nothing macOS-specific belongs here: no code signing, packaging, notarisation, launchd,
+Keychain or XPC; such changes belong in the product repo. Device keys stay there too: the product passes in a
+signer, an HTTP transport and a platform check, and this package never learns where the key is kept.
 
 **No board and no task prefix, deliberately.** Do not invent a prefix or initialise a board. Work
 here is tracked as `bma` on the macos-agent board.

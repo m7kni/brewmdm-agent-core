@@ -60,10 +60,15 @@ if grep -Eq 'BREWMDM_PROTOCOL_REVISION_[0-9a-f]{40}' "$manifest"; then
 fi
 
 count=$(grep -Fc '.product(name: "BrewMDMProtocol", package: "brewmdm-protocol")' "$manifest" || true)
-test "$count" -eq 3 || fail "expected exactly 3 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"brewmdm-protocol\")' in $manifest, found $count"
+test "$count" -eq 7 || fail "expected exactly 7 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"brewmdm-protocol\")' in $manifest, found $count"
 
 count=$(grep -Fc '.package(' "$manifest" || true)
-test "$count" -eq 1 || fail "expected exactly one '.package(' declaration in $manifest, found $count"
+test "$count" -eq 2 || fail "expected exactly two '.package(' declarations (the protocol and SwiftCrypto) in $manifest, found $count"
+
+# SwiftCrypto is the only other dependency, for hashing on Linux. Its range must stay the one the
+# protocol declares; check-protocol-lock.py holds the exact release.
+count=$(grep -Fxc '        .package(url: "https://github.com/apple/swift-crypto.git", "5.4.0"..<"6.0.0"),' "$manifest" || true)
+test "$count" -eq 1 || fail "expected exactly one SwiftCrypto dependency with the protocol's range in $manifest, found $count"
 
 if grep -Eq 'branch:|from:|exact:|\.upToNext|\.range' "$manifest"; then
   fail "found a mutable version selector (branch:/from:/exact:/.upToNext.../.range...) in $manifest; the protocol dependency must be pinned by revision: only"

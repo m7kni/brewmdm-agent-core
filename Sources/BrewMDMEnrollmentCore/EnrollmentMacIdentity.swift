@@ -28,10 +28,8 @@ public struct EnrollmentMacIdentity: Equatable, Sendable {
     }
 }
 
-/// What the agent says about its Mac when it starts a token claim. The placement stays
-/// local: a token claim does not send it.
+/// What the agent says about its Mac when it starts a token claim.
 struct EnrollmentClaimProposal: Sendable {
     let deviceName: String
-    let placement: String?
     let macIdentity: EnrollmentMacIdentity?
 }

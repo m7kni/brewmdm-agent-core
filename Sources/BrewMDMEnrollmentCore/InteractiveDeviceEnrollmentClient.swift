@@ -145,8 +145,9 @@ public struct InteractiveDeviceEnrollmentClient: Sendable {
     /// The ordinary state machine still requires the device's two signed proofs.
     /// After a retryable error, send the same token, name and key again: the server returns the
     /// claim it already made, and the token is not spent until the device proves its key.
+    /// The token fixes the placement, so the receipt reports it and the device proposes none.
     public func beginManaged(
-        token: Data, proposedDeviceName: String, proposedPlacement: String?
+        token: Data, proposedDeviceName: String
     ) async throws -> PreauthorisedPendingEnrollmentCapability {
         do {
             try Task.checkCancellation()
@@ -154,14 +155,13 @@ public struct InteractiveDeviceEnrollmentClient: Sendable {
                 throw EnrollmentTransportError.terminal
             }
             try EnrollmentApplicationModels.validateHumanInput(
-                deviceName: proposedDeviceName, placement: proposedPlacement
+                deviceName: proposedDeviceName, placement: nil
             )
             let publicKey = try await signerPublicKey()
             let claim = try await PreauthorisedDeviceEnrollmentClient.initiateClaim(
                 transport: transport, unixSeconds: unixSeconds,
                 capability: token, publicKey: publicKey,
-                proposal: EnrollmentClaimProposal(
-                    deviceName: proposedDeviceName, placement: proposedPlacement, macIdentity: macIdentity)
+                proposal: EnrollmentClaimProposal(deviceName: proposedDeviceName, macIdentity: macIdentity)
             )
             let state = EnrollmentCapabilityState(
                 claim: claim,
@@ -344,6 +344,10 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
                 throw EnrollmentTransportError.terminal
             }
         } catch is CancellationError {
+            if proofIsRepeatable {
+                phase = .awaitingPreapproval(claim)
+                throw EnrollmentTransportError.retryable(.preapproval)
+            }
             phase = .awaitingCompletion(claim)
             throw EnrollmentTransportError.preapprovalOutcomeUnknown
         } catch {

@@ -316,21 +316,15 @@ public enum HomebrewInventorySourceV2 {
     private static func formulaAvailability(
         _ formula: RawFormula
     ) throws -> HomebrewInventoryCatalogueAvailabilityV2 {
-        let tags = (formula.bottle?.stable?.files ?? [:]).keys.sorted()
-        let hasBottle = formula.versions?.bottle ?? false
-        if hasBottle, tags.contains(catalogueTarget.bottleTag) {
-            return .init(
-                platform: catalogueTarget.platform,
-                architecture: catalogueTarget.architecture,
-                status: "bottle",
-                bottleTag: catalogueTarget.bottleTag
-            )
-        }
+        let bottleTag =
+            formula.versions?.bottle == true
+            ? catalogueTarget.selectBottleTag(from: (formula.bottle?.stable?.files ?? [:]).keys)
+            : nil
         return .init(
             platform: catalogueTarget.platform,
             architecture: catalogueTarget.architecture,
-            status: "no-bottle",
-            bottleTag: nil
+            status: bottleTag == nil ? "no-bottle" : "bottle",
+            bottleTag: bottleTag
         )
     }
 
@@ -343,27 +337,7 @@ public enum HomebrewInventorySourceV2 {
         )
     }
 
-    private struct CatalogueTarget {
-        let platform: String
-        let architecture: String
-        let bottleTag: String
-    }
-
-    #if os(macOS) && arch(arm64)
-    private static let catalogueTarget = CatalogueTarget(
-        platform: "macos", architecture: "arm64", bottleTag: "arm64_tahoe")
-    #elseif os(macOS) && arch(x86_64)
-    private static let catalogueTarget = CatalogueTarget(
-        platform: "macos", architecture: "x86_64", bottleTag: "tahoe")
-    #elseif os(Linux) && arch(arm64)
-    private static let catalogueTarget = CatalogueTarget(
-        platform: "linux", architecture: "arm64", bottleTag: "arm64_linux")
-    #elseif os(Linux) && arch(x86_64)
-    private static let catalogueTarget = CatalogueTarget(
-        platform: "linux", architecture: "x86_64", bottleTag: "x86_64_linux")
-    #else
-    #error("Unsupported catalogue target")
-    #endif
+    private static let catalogueTarget = HomebrewBottleTarget.current
 
     private static func preflightCounts(_ source: RawSource) throws {
         guard source.formulae.count <= HomebrewInventoryLimits.maximumPackageRecords,

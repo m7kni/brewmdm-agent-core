@@ -22,6 +22,7 @@ let package = Package(
     products: [
         .library(name: "BrewMDMBuild", targets: ["BrewMDMBuild"]),
         .library(name: "BrewMDMDeviceProof", targets: ["BrewMDMDeviceProof"]),
+        .library(name: "BrewMDMDeviceReporting", targets: ["BrewMDMDeviceReporting"]),
         .library(name: "BrewMDMEnrollmentCore", targets: ["BrewMDMEnrollmentCore"]),
         .library(name: "BrewMDMInventoryCore", targets: ["BrewMDMInventoryCore"]),
     ],
@@ -48,6 +49,14 @@ let package = Package(
             ]
         ),
         .target(
+            name: "BrewMDMDeviceReporting",
+            dependencies: [
+                "BrewMDMDeviceProof",
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ]
+        ),
+        .target(
             name: "BrewMDMEnrollmentCore",
             dependencies: [
                 "BrewMDMBuild",
@@ -67,6 +76,15 @@ let package = Package(
             name: "BrewMDMDeviceProofTests",
             dependencies: [
                 "BrewMDMDeviceProof",
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ]
+        ),
+        .testTarget(
+            name: "BrewMDMDeviceReportingTests",
+            dependencies: [
+                "BrewMDMDeviceProof",
+                "BrewMDMDeviceReporting",
                 .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
                 .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             ]

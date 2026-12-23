@@ -1,8 +1,8 @@
 # Architecture and use
 
-The package has four library targets. Each uses `BrewMDMProtocol`.
-`BrewMDMEnrollmentCore` also uses `BrewMDMBuild` and `BrewMDMDeviceProof`, and hashes
-with SwiftCrypto on Linux. SwiftCrypto is already a dependency of the protocol, and the
+The package has five library targets. Each uses `BrewMDMProtocol`.
+`BrewMDMDeviceReporting` also uses `BrewMDMDeviceProof`, and hashes with SwiftCrypto on Linux.
+`BrewMDMEnrollmentCore` does the same and uses `BrewMDMBuild` too. SwiftCrypto is already a dependency of the protocol, and the
 manifest declares the same version range. The picture shows the build and inventory targets:
 
 ![Dependencies of two of the library targets. BrewMDMBuild and BrewMDMInventoryCore both depend on BrewMDMProtocol.](assets/diagrams/package-dependencies.svg)
@@ -98,6 +98,9 @@ retains the bytes, while a definitive response still clears them. The slot
 is lost on process restart. The product owns transport, receipt verification
 and retry scheduling.
 
+`HomebrewInventoryReportClient` in `BrewMDMDeviceReporting` is the other way to deliver a
+snapshot. It sends the upload and handles the receipt and retries itself.
+
 ## Device proof and enrolment
 
 `DeviceIdentityProofBuilder` asks a `DeviceIdentitySigningKey` for the public key and
@@ -117,6 +120,17 @@ the key and then completes the claim. A retry sends the same signed bytes. The p
 
 Claims use version 2 of the protocol, which has no platform member.
 
+## Device sessions and inventory upload
+
+`DeviceSessionClient` answers a server challenge with a device proof and returns a session
+credential. `HomebrewInventoryReportClient` collects one snapshot, uploads it with that
+credential and checks the receipt. It sends the same bytes on every retry, stops after five
+uploads, and opens a new session once if the server refuses the credential.
+
+Both use `DeviceHTTPTransport`, which has three routes: challenge, session and inventory. The product
+supplies the HTTP client. A client with more routes can implement this interface directly or through a small
+adapter. It must throw `AgentHTTPTransportError`. Of those errors, only `transportFailed` leads to another try.
+
 ## Boundary for product code
 
 The core does not perform installation, signing, packaging, notarisation,
@@ -134,7 +148,8 @@ it on macOS does not prove that those targets compile on Linux.
 
 `BrewMDMBuildTests` covers build identity and shim asset constants.
 `BrewMDMDeviceProofTests` covers proofs against the protocol vectors and the handling of
-credentials. `BrewMDMEnrollmentCoreTests` covers the claim states, retries, refusals and response checks.
+credentials. `BrewMDMDeviceReportingTests` covers sessions, uploads, receipts and
+retry delays. `BrewMDMEnrollmentCoreTests` covers the claim states, retries, refusals and response checks.
 It reads vectors from the pinned protocol checkout, or from `BREWMDM_PROTOCOL_ROOT`.
 `BrewMDMInventoryCoreTests` covers source validation, inventory projection
 and the protocol golden content hash. The hosted workflow checks both build

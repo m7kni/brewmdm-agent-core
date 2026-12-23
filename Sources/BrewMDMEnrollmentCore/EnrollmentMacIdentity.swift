@@ -28,8 +28,10 @@ public struct EnrollmentMacIdentity: Equatable, Sendable {
     }
 }
 
-/// What the agent says about its Mac when it starts a token claim.
+/// What the agent says about its device when it starts a token claim.
 struct EnrollmentClaimProposal: Sendable {
     let deviceName: String
     let macIdentity: EnrollmentMacIdentity?
+    /// The platform and custody to declare, or nil for a Mac.
+    let context: DeviceEnrollmentBindingContextV5?
 }

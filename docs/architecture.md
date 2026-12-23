@@ -123,7 +123,17 @@ the key and then completes the claim. A retry sends the same signed bytes. The p
 | `EnrollmentHTTPTransport` | The HTTP client. Its error says whether the request had already been sent. |
 | `EnrollmentPlatformPrefixValidationProviding` | The platform and Homebrew prefix, and the check that the prefix has not changed. |
 
-Claims use version 2 of the protocol, which has no platform member.
+A client uses the records that have no custody member, which means a Mac, unless it is given an
+`EnrollmentDeclaredCustody`. With one, the token claim names the platform and key custody (claim v3),
+and the proposal, commitment and receipt that follow are the v2 records. A client never moves from one
+set to the other, also after a refusal. `begin` refuses a declared custody, because an interactive
+claim does not carry it yet.
+
+The result for a declared custody has a `localBinding`, made only after the receipt matched the claim.
+The product signs it with `DeviceIdentityProofBuilder.makeBindingRecord` and stores the record before it
+reports enrolment complete. It can sign again if that fails. After a restart it reads the record with
+the protocol's `DeviceEnrollmentBindingProtocolV5.openRecord` and
+`EnrollmentDeclaredCustody.bindingContext`.
 
 ## Device sessions and inventory upload
 

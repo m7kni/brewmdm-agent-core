@@ -246,6 +246,7 @@ struct EnrollmentTransportModelsTests {
         let errors: [EnrollmentTransportError] = [
             .invalidInput,
             .terminal,
+            .tokenRefused,
             .cancelled,
             .retryable(.preapproval),
             .retryable(.completion),
@@ -258,6 +259,7 @@ struct EnrollmentTransportModelsTests {
             errors.map(String.init(describing:)) == [
                 "invalid-input",
                 "terminal",
+                "token-refused",
                 "cancelled",
                 "retryable-preapproval",
                 "retryable-completion",

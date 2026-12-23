@@ -757,7 +757,8 @@ func createdResponse(bodyDigest: String, claimSecret: Data) throws -> Data {
 func challengeResponse(
     bodyDigest: String,
     platform: String = "macos",
-    homebrewPrefix: String = "/opt/homebrew"
+    homebrewPrefix: String = "/opt/homebrew",
+    expectedPolicyKeyEpoch: UInt64? = 1
 ) throws -> Data {
     try JSONSerialization.data(
         withJSONObject: [
@@ -770,7 +771,7 @@ func challengeResponse(
             "deviceId": testDeviceId,
             "keyId": testKeyId,
             "deviceAuthorityVersion": 1,
-            "expectedPolicyKeyEpoch": 1,
+            "expectedPolicyKeyEpoch": expectedPolicyKeyEpoch.map { $0 as Any } ?? NSNull(),
             "platform": platform,
             "homebrewPrefix": homebrewPrefix,
             "method": "POST",
@@ -781,17 +782,19 @@ func challengeResponse(
         ], options: [.sortedKeys])
 }
 
-func interactiveCompletionResponse(credentialState: String) -> Data {
+func interactiveCompletionResponse(
+    credentialState: String, deviceName: String = "Build Mac", expectedPolicyKeyEpoch: UInt64? = 1
+) -> Data {
     let receipt: [String: Any] = [
         "instanceId": testInstanceId,
         "claimId": testClaimId,
         "deviceId": testDeviceId,
         "keyId": testKeyId,
         "sessionId": sessionId,
-        "deviceName": "Build Mac",
+        "deviceName": deviceName,
         "placement": "engineering/macos",
         "deviceAuthorityVersion": 1,
-        "expectedPolicyKeyEpoch": 1,
+        "expectedPolicyKeyEpoch": expectedPolicyKeyEpoch.map { $0 as Any } ?? NSNull(),
         "enrolledAt": "2026-08-03T10:00:00.000Z",
         "sessionIdleExpiresAt": "2026-08-03T10:05:00.000Z",
         "sessionAbsoluteExpiresAt": "2026-08-03T10:15:00.000Z",

@@ -149,11 +149,15 @@ struct EnrollmentDeclaredCustodyTests {
         let answer: Data
         switch fault {
         case .revisionOne:
+            // The digest of the proposal without a custody, so only the revision can refuse it.
             answer = try challengeResponse(
-                bodyDigest: linuxProposalDigest, platform: "linux", homebrewPrefix: "/home/linuxbrew/.linuxbrew")
+                bodyDigest: "eMhVLiX3me4luhXKWf34-ZNjzgOMnoxW3QeNZ1VoDfY", platform: "linux",
+                homebrewPrefix: "/home/linuxbrew/.linuxbrew")
         case .macCustody: answer = try linuxChallenge(macRow)
         case .anotherProposal: answer = try linuxChallenge(["bodyDigest": digest(canonicalMacOSProposal)])
+        case .anotherInstance: answer = try linuxChallenge(["instanceId": testClaimId])
         case .anotherDevice: answer = try linuxChallenge(["deviceId": testKeyId])
+        case .anotherKey: answer = try linuxChallenge(["keyId": testDeviceId])
         case .expired: answer = try linuxChallenge(["issuedAt": 1_785_750_000, "expiresAt": 1_785_750_300])
         }
         let key = try RecordingSigningKey()
@@ -171,7 +175,9 @@ struct EnrollmentDeclaredCustodyTests {
     func refusesAnotherReceipt(_ fault: ReceiptFault) async throws {
         let answer: Data
         switch fault {
-        case .revisionOne: answer = interactiveCompletionResponse(credentialState: "issued")
+        case .revisionOne:
+            // It agrees with the claim in every field, so only the revision can refuse it.
+            answer = interactiveCompletionResponse(credentialState: "issued", deviceName: "Build host")
         case .macCustody: answer = try linuxCompletion(macRow)
         case .anotherClaim: answer = try linuxCompletion(["claimId": testKeyId])
         case .anotherKey: answer = try linuxCompletion(["keyId": testDeviceId])
@@ -216,7 +222,9 @@ struct EnrollmentDeclaredCustodyTests {
         #expect(await server.bodies.isEmpty)
     }
 
-    enum ChallengeFault: CaseIterable, Sendable { case revisionOne, macCustody, anotherProposal, anotherDevice, expired }
+    enum ChallengeFault: CaseIterable, Sendable {
+        case revisionOne, macCustody, anotherProposal, anotherInstance, anotherDevice, anotherKey, expired
+    }
     enum ReceiptFault: CaseIterable, Sendable { case revisionOne, macCustody, anotherClaim, anotherKey, anotherName, anotherEpoch }
 
     private func origin(_ text: String = "https://brewmdm.uk") throws -> EnrollmentOrigin {

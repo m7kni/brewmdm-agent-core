@@ -19,6 +19,8 @@ public struct InteractiveDeviceEnrollmentClient: Sendable {
     private let idempotencyKey: @Sendable () throws -> String
     /// Sent on a claim that carries an enrolment token, never on an interactive one.
     public let macIdentity: EnrollmentMacIdentity?
+    /// Nil for a Mac. A device that declares its custody enrols with a token only.
+    public let custody: EnrollmentDeclaredCustody?
 
     /// `approvalOrigin` is the locally configured browser origin for the claim's
     /// verification URI. Without one the API origin is used. Every request goes to
@@ -29,6 +31,7 @@ public struct InteractiveDeviceEnrollmentClient: Sendable {
         approvalOrigin: EnrollmentApprovalOrigin? = nil,
         signingKey: any DeviceIdentitySigningKey,
         macIdentity: EnrollmentMacIdentity? = nil,
+        custody: EnrollmentDeclaredCustody? = nil,
         transport: any EnrollmentHTTPTransport,
         platformPrefixValidator: any EnrollmentPlatformPrefixValidationProviding,
         unixSeconds: @escaping @Sendable () -> UInt64,
@@ -42,6 +45,7 @@ public struct InteractiveDeviceEnrollmentClient: Sendable {
         self.unixSeconds = unixSeconds
         self.idempotencyKey = idempotencyKey
         self.macIdentity = macIdentity
+        self.custody = custody
     }
 
     public func begin(
@@ -50,6 +54,8 @@ public struct InteractiveDeviceEnrollmentClient: Sendable {
     ) async throws -> PendingEnrollmentCapability {
         do {
             try Task.checkCancellation()
+            // This claim has no platform member, so sending it would claim to be a Mac.
+            guard custody == nil else { throw EnrollmentTransportError.invalidInput }
             try EnrollmentApplicationModels.validateHumanInput(
                 deviceName: proposedDeviceName,
                 placement: proposedPlacement
@@ -157,11 +163,12 @@ public struct InteractiveDeviceEnrollmentClient: Sendable {
             try EnrollmentApplicationModels.validateHumanInput(
                 deviceName: proposedDeviceName, placement: nil
             )
+            let context = try custody?.bindingContext(origin: origin)
             let publicKey = try await signerPublicKey()
             let claim = try await PreauthorisedDeviceEnrollmentClient.initiateClaim(
                 transport: transport, unixSeconds: unixSeconds,
                 capability: token, publicKey: publicKey,
-                proposal: EnrollmentClaimProposal(deviceName: proposedDeviceName, macIdentity: macIdentity)
+                proposal: EnrollmentClaimProposal(deviceName: proposedDeviceName, macIdentity: macIdentity, context: context)
             )
             let state = EnrollmentCapabilityState(
                 claim: claim,
@@ -222,6 +229,27 @@ struct EnrollmentTrustedClaim: Sendable {
     let expiresAt: UInt64
     let preapprovalEnvelope: DeviceAuthenticationSignedEnvelopeV2
     let approvalProvenance: EnrollmentApprovalProvenance
+    /// Set only for a claim that named its platform and custody. It selects every later record.
+    var context: DeviceEnrollmentBindingContextV5?
+}
+
+/// What the device declared and the claim body it sent, which the server's proof digest must cover.
+struct EnrollmentDeclaredClaim: Sendable {
+    let initiation: PreauthorisedClaimInitiationV3
+    let context: DeviceEnrollmentBindingContextV5
+}
+
+/// The commitment revision a claim completes with. The claim decides it, never a response.
+enum EnrollmentCommitment: Sendable {
+    case v1(DeviceEnrollmentCommitmentSignedEnvelopeV1)
+    case v2(DeviceEnrollmentCommitmentSignedEnvelopeV2, DeviceEnrollmentBindingContextV5)
+
+    var signedFields: DeviceEnrollmentCommitmentSignedEnvelopeV1 {
+        switch self {
+        case .v1(let envelope): envelope
+        case .v2(let envelope, _): envelope.signedFields
+        }
+    }
 }
 
 actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
@@ -232,7 +260,7 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
         let expectedPolicyKeyEpoch: UInt64?
         let platformPrefix: EnrollmentPlatformPrefixBinding
         let validation: EnrollmentPlatformPrefixValidation
-        let envelope: DeviceEnrollmentCommitmentSignedEnvelopeV1
+        let commitment: EnrollmentCommitment
     }
 
     private enum Phase: Sendable {
@@ -441,15 +469,35 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
         return validation
     }
 
+    /// The proposal for the claim's revision.
+    private func proposalData(
+        _ claim: EnrollmentTrustedClaim, validation: EnrollmentPlatformPrefixValidation
+    ) throws -> Data {
+        guard let context = claim.context else { return validation.canonicalProposal }
+        guard validation.binding.platform == context.platform else { throw EnrollmentTransportError.terminal }
+        let proposal = try JSONSerialization.data(
+            withJSONObject: [
+                "platform": context.platform,
+                "deviceIdentityCustody": context.deviceIdentityCustody,
+                "homebrewPrefix": validation.binding.homebrewPrefix,
+            ],
+            options: [.sortedKeys, .withoutEscapingSlashes]
+        )
+        _ = try DeviceEnrollmentCommitmentProtocolV2.decodePlatformPrefixProposal(proposal)
+        return proposal
+    }
+
     private func startCompletion(claim: EnrollmentTrustedClaim) async throws -> EnrollmentResult {
         let challengeResponse: EnrollmentHTTPResponse
         let validation: EnrollmentPlatformPrefixValidation
+        let proposal: Data
         do {
             validation = try validatedPlatformPrefix()
+            proposal = try proposalData(claim, validation: validation)
             try await selectProposal(claim)
             try validation.recheck()
             challengeResponse = try await transport.claimChallenge(
-                body: pairing?.canonical ?? validation.canonicalProposal,
+                body: pairing?.canonical ?? proposal,
                 claimID: claim.claimId,
                 claimSecret: claim.claimSecret
             )
@@ -496,15 +544,20 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
         }
 
         do {
-            let envelope = try completionEnvelope(
-                challengeResponse.body,
-                claim: claim,
-                validation: validation
-            )
+            let commitment: EnrollmentCommitment
+            if let context = claim.context {
+                commitment = .v2(
+                    try declaredCommitment(challengeResponse.body, claim: claim, context: context, proposal: proposal),
+                    context
+                )
+            } else {
+                commitment = .v1(try completionEnvelope(challengeResponse.body, claim: claim, validation: validation))
+            }
+            let envelope = commitment.signedFields
             try await recheckPairing(claim, envelope: envelope)
             try validation.recheck()
             let submission = try await makeCommitmentSubmission(
-                envelope: envelope,
+                commitment,
                 publicKey: claim.publicKey
             )
             let key = try idempotencyKey()
@@ -520,7 +573,7 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
                     expectedPolicyKeyEpoch: envelope.expectedPolicyKeyEpoch,
                     platformPrefix: validation.binding,
                     validation: validation,
-                    envelope: envelope
+                    commitment: commitment
                 )
             )
         } catch let error as EnrollmentTransportError {
@@ -537,7 +590,7 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
         replay: CompletionReplay
     ) async throws -> EnrollmentResult {
         do {
-            try await recheckPairing(claim, envelope: replay.envelope)
+            try await recheckPairing(claim, envelope: replay.commitment.signedFields)
             try replay.validation.recheck()
         } catch {
             phase = .terminal
@@ -588,21 +641,30 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
             throw EnrollmentTransportError.terminal
         }
         do {
-            let result = try EnrollmentApplicationModels.decodeCompletion(
-                response.body,
-                expected: ExpectedEnrollmentReceipt(
-                    instanceId: claim.instanceId,
-                    claimId: claim.claimId,
-                    deviceId: claim.deviceId,
-                    keyId: claim.keyId,
-                    deviceName: claim.deviceName,
-                    placement: claim.placement,
-                    deviceAuthorityVersion: replay.deviceAuthorityVersion,
-                    expectedPolicyKeyEpoch: replay.expectedPolicyKeyEpoch,
-                    approvalProvenance: claim.approvalProvenance
-                ),
-                platformPrefix: replay.platformPrefix
-            )
+            let result: EnrollmentResult
+            switch replay.commitment {
+            case .v1:
+                result = try EnrollmentApplicationModels.decodeCompletion(
+                    response.body,
+                    expected: ExpectedEnrollmentReceipt(
+                        instanceId: claim.instanceId,
+                        claimId: claim.claimId,
+                        deviceId: claim.deviceId,
+                        keyId: claim.keyId,
+                        deviceName: claim.deviceName,
+                        placement: claim.placement,
+                        deviceAuthorityVersion: replay.deviceAuthorityVersion,
+                        expectedPolicyKeyEpoch: replay.expectedPolicyKeyEpoch,
+                        approvalProvenance: claim.approvalProvenance
+                    ),
+                    platformPrefix: replay.platformPrefix
+                )
+            case .v2(let signed, let context):
+                result = try EnrollmentApplicationModels.decodeDeclaredCompletion(
+                    response.body, claim: claim, context: context, commitment: signed,
+                    platformPrefix: replay.platformPrefix
+                )
+            }
             phase = .completed(result)
             return result
         } catch {
@@ -665,11 +727,45 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
         return envelope
     }
 
+    /// Reads only a v2 challenge, and only for the row this device declared.
+    private func declaredCommitment(
+        _ data: Data,
+        claim: EnrollmentTrustedClaim,
+        context: DeviceEnrollmentBindingContextV5,
+        proposal: Data
+    ) throws -> DeviceEnrollmentCommitmentSignedEnvelopeV2 {
+        let envelope = try DeviceEnrollmentCommitmentProtocolV2.decodeChallengeTransport(data)
+        let fields = envelope.signedFields
+        let now = unixSeconds()
+        guard fields.instanceId == claim.instanceId,
+            fields.deviceId == claim.deviceId,
+            fields.keyId == claim.keyId,
+            fields.bodyDigest == Self.digest(proposal),
+            fields.issuedAt <= now, now < fields.expiresAt
+        else {
+            throw EnrollmentTransportError.terminal
+        }
+        try DeviceEnrollmentCommitmentProtocolV2.requireEqualCustody(
+            claimPlatform: context.platform, claimCustody: context.deviceIdentityCustody,
+            triples: [
+                DeviceCustodyTripleV2(
+                    platform: fields.platform, deviceIdentityCustody: envelope.deviceIdentityCustody,
+                    homebrewPrefix: fields.homebrewPrefix)
+            ]
+        )
+        return envelope
+    }
+
     private func makeCommitmentSubmission(
-        envelope: DeviceEnrollmentCommitmentSignedEnvelopeV1,
+        _ commitment: EnrollmentCommitment,
         publicKey: String
     ) async throws -> Data {
-        let proof = try await proofBuilder.makeProof(envelope: envelope)
+        let envelope = commitment.signedFields
+        let proof: DeviceIdentityProof
+        switch commitment {
+        case .v1(let signed): proof = try await proofBuilder.makeProof(envelope: signed)
+        case .v2(let signed, _): proof = try await proofBuilder.makeProof(envelope: signed)
+        }
         guard proof.publicKey == publicKey else { throw EnrollmentTransportError.terminal }
         let expectedPolicyKeyEpoch: Any
         if let epoch = envelope.expectedPolicyKeyEpoch {
@@ -677,24 +773,29 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
         } else {
             expectedPolicyKeyEpoch = NSNull()
         }
+        var submission: [String: Any] = [
+            "messageType": "enrollment-commitment-submission",
+            "protocolVersion": UInt64(envelope.protocolVersion),
+            "challenge": envelope.challenge,
+            "challengeId": envelope.challengeId,
+            "deviceId": envelope.deviceId,
+            "keyId": envelope.keyId,
+            "deviceAuthorityVersion": envelope.deviceAuthorityVersion,
+            "expectedPolicyKeyEpoch": expectedPolicyKeyEpoch,
+            "platform": envelope.platform,
+            "homebrewPrefix": envelope.homebrewPrefix,
+            "bodyDigest": envelope.bodyDigest,
+            "signature": proof.signature,
+        ]
+        if case .v2(let signed, _) = commitment {
+            submission["deviceIdentityCustody"] = signed.deviceIdentityCustody
+        }
         let data = try JSONSerialization.data(
-            withJSONObject: [
-                "messageType": "enrollment-commitment-submission",
-                "protocolVersion": DeviceEnrollmentCommitmentV1Limits.protocolVersion,
-                "challenge": envelope.challenge,
-                "challengeId": envelope.challengeId,
-                "deviceId": envelope.deviceId,
-                "keyId": envelope.keyId,
-                "deviceAuthorityVersion": envelope.deviceAuthorityVersion,
-                "expectedPolicyKeyEpoch": expectedPolicyKeyEpoch,
-                "platform": envelope.platform,
-                "homebrewPrefix": envelope.homebrewPrefix,
-                "bodyDigest": envelope.bodyDigest,
-                "signature": proof.signature,
-            ],
-            options: [.sortedKeys, .withoutEscapingSlashes]
-        )
-        _ = try DeviceEnrollmentCommitmentProtocolV1.decodeSubmissionTransport(data)
+            withJSONObject: submission, options: [.sortedKeys, .withoutEscapingSlashes])
+        switch commitment {
+        case .v1: _ = try DeviceEnrollmentCommitmentProtocolV1.decodeSubmissionTransport(data)
+        case .v2: _ = try DeviceEnrollmentCommitmentProtocolV2.decodeSubmissionTransport(data)
+        }
         return data
     }
 

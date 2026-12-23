@@ -134,6 +134,9 @@ public struct EnrollmentResult: Equatable, Sendable {
     public let credentialState: EnrollmentCredentialState
     public let sessionCredential: DeviceSessionCredential?
     public let approvalProvenance: EnrollmentApprovalProvenance
+    /// The values to sign with `DeviceIdentityProofBuilder.makeBindingRecord` and store. Present only
+    /// for a client with a declared custody, and only after the receipt matched the claim.
+    public let localBinding: DeviceEnrollmentBindingV5?
 
     public init(
         receipt: EnrollmentReceipt,
@@ -141,6 +144,7 @@ public struct EnrollmentResult: Equatable, Sendable {
     ) {
         self.receipt = receipt
         self.platformPrefix = platformPrefix
+        localBinding = nil
         approvalProvenance = .interactive
         credentialState = .notReissued
         sessionCredential = nil
@@ -153,6 +157,7 @@ public struct EnrollmentResult: Equatable, Sendable {
     ) {
         self.receipt = receipt
         self.platformPrefix = platformPrefix
+        localBinding = nil
         approvalProvenance = .interactive
         credentialState = .issued
         self.sessionCredential = sessionCredential
@@ -163,8 +168,10 @@ public struct EnrollmentResult: Equatable, Sendable {
         platformPrefix: EnrollmentPlatformPrefixBinding,
         credentialState: EnrollmentCredentialState,
         sessionCredential: DeviceSessionCredential?,
-        approvalProvenance: EnrollmentApprovalProvenance = .interactive
+        approvalProvenance: EnrollmentApprovalProvenance = .interactive,
+        localBinding: DeviceEnrollmentBindingV5? = nil
     ) {
+        self.localBinding = localBinding
         self.receipt = receipt
         self.platformPrefix = platformPrefix
         self.credentialState = credentialState
@@ -176,6 +183,7 @@ public struct EnrollmentResult: Equatable, Sendable {
         lhs.receipt == rhs.receipt && lhs.platformPrefix == rhs.platformPrefix
             && lhs.credentialState == rhs.credentialState
             && lhs.approvalProvenance == rhs.approvalProvenance
+            && lhs.localBinding == rhs.localBinding
     }
 }
 
@@ -482,7 +490,8 @@ enum EnrollmentApplicationModels {
         expectedPublicKey: String,
         expectedDeviceName: String,
         macIdentity: EnrollmentMacIdentity? = nil,
-        replayed: Bool = false
+        replayed: Bool = false,
+        declared: EnrollmentDeclaredClaim? = nil
     ) throws -> EnrollmentTrustedClaim {
         do {
             guard value["messageType"] as? String == "preauthorized-claim-created" else {
@@ -499,21 +508,27 @@ enum EnrollmentApplicationModels {
                 maximumBytes: DeviceAuthenticationV2Limits.registeredRouteUtf8Bytes
             )
             let accepted: [EnrollmentMacIdentity?] = replayed ? [macIdentity, nil] : [macIdentity]
-            guard
-                try accepted.contains(where: { identity in
-                    try bodyDigest
-                        == preauthorisedProofDigest(
-                            coordinates: [
-                                "authorizationUseId": authorizationUseId, "claimId": claimId,
-                                "challengeId": challengeId, "deviceId": deviceId, "keyId": keyId,
-                            ],
-                            endpointUpdateVariant: BrewMDMAgentBuild.variant.endpointUpdateVariant.rawValue,
-                            proposedDeviceName: expectedDeviceName,
-                            publicKey: expectedPublicKey,
-                            macIdentity: identity
-                        )
-                })
-            else {
+            // A claim that names its platform has one digest, on a replay too.
+            if let declared {
+                let expected = try PreauthorisedEnrollmentProtocolV2.claimProofDigestV3(
+                    declared.initiation,
+                    coordinates: PreauthorisedClaimCoordinatesV3(
+                        authorizationUseId: authorizationUseId, claimId: claimId,
+                        challengeId: challengeId, deviceId: deviceId, keyId: keyId))
+                guard bodyDigest == expected else { throw EnrollmentTransportError.terminal }
+            } else if try !accepted.contains(where: { identity in
+                try bodyDigest
+                    == preauthorisedProofDigest(
+                        coordinates: [
+                            "authorizationUseId": authorizationUseId, "claimId": claimId,
+                            "challengeId": challengeId, "deviceId": deviceId, "keyId": keyId,
+                        ],
+                        endpointUpdateVariant: BrewMDMAgentBuild.variant.endpointUpdateVariant.rawValue,
+                        proposedDeviceName: expectedDeviceName,
+                        publicKey: expectedPublicKey,
+                        macIdentity: identity
+                    )
+            }) {
                 throw EnrollmentTransportError.terminal
             }
             let claimSecret = try DeviceClaimSecret(
@@ -547,7 +562,8 @@ enum EnrollmentApplicationModels {
                 placement: nil,
                 expiresAt: try integer(value, "expiresAt"),
                 preapprovalEnvelope: envelope,
-                approvalProvenance: .organisationalAuthorisation
+                approvalProvenance: .organisationalAuthorisation,
+                context: declared?.context
             )
         } catch let error as EnrollmentTransportError {
             throw error
@@ -662,6 +678,55 @@ enum EnrollmentApplicationModels {
                 approvalProvenance: expected.approvalProvenance)
         } catch let error as EnrollmentTransportError {
             throw error
+        } catch {
+            throw EnrollmentTransportError.terminal
+        }
+    }
+
+    /// Reads the receipt of a claim that named its custody, and matches it to the claim and to the
+    /// commitment the device signed.
+    static func decodeDeclaredCompletion(
+        _ data: Data,
+        claim: EnrollmentTrustedClaim,
+        context: DeviceEnrollmentBindingContextV5,
+        commitment: DeviceEnrollmentCommitmentSignedEnvelopeV2,
+        platformPrefix: EnrollmentPlatformPrefixBinding
+    ) throws -> EnrollmentResult {
+        do {
+            guard claim.approvalProvenance == .organisationalAuthorisation else {
+                throw EnrollmentTransportError.terminal
+            }
+            let completion = try DeviceEnrollmentReceiptProtocolV2.decodeCompletion(data)
+            let receipt = completion.receipt
+            // The token fixes the placement and only the receipt says what it is, so the device has
+            // none of its own to compare. The binding does not carry it. All else must match.
+            let held = DeviceEnrollmentHeldClaimV2(
+                claimId: claim.claimId, deviceName: claim.deviceName, placement: receipt.placement,
+                commitment: commitment)
+            let binding = try DeviceEnrollmentBindingProtocolV5.makeBinding(
+                origin: context.origin, approvalSource: .preauthorized, publicKey: claim.publicKey,
+                held: held, receipt: receipt)
+            let credential = try completion.sessionToken.map { token in
+                try DeviceSessionCredential(
+                    bytes: DeviceAuthenticationProtocolV2.decodeCanonicalBase64URL(
+                        token, expectedByteCount: DeviceAuthenticationV2Limits.credentialBytes))
+            }
+            return EnrollmentResult(
+                receipt: EnrollmentReceipt(
+                    instanceId: receipt.instanceId,
+                    deviceId: receipt.deviceId,
+                    keyId: receipt.keyId,
+                    deviceName: receipt.deviceName,
+                    placement: receipt.placement,
+                    deviceAuthorityVersion: receipt.deviceAuthorityVersion,
+                    expectedPolicyKeyEpoch: receipt.expectedPolicyKeyEpoch,
+                    enrolledAt: timestampFormatter().string(
+                        from: Date(timeIntervalSince1970: Double(receipt.enrolledAt)))
+                ), platformPrefix: platformPrefix,
+                credentialState: completion.credentialState == .issued ? .issued : .notReissued,
+                sessionCredential: credential,
+                approvalProvenance: claim.approvalProvenance,
+                localBinding: binding)
         } catch {
             throw EnrollmentTransportError.terminal
         }
@@ -823,15 +888,20 @@ enum EnrollmentApplicationModels {
         else {
             throw EnrollmentTransportError.terminal
         }
+        let formatter = timestampFormatter()
+        guard let date = formatter.date(from: field), formatter.string(from: date) == field else {
+            throw EnrollmentTransportError.terminal
+        }
+        return (field, Int64((date.timeIntervalSince1970 * 1_000).rounded()))
+    }
+
+    private static func timestampFormatter() -> DateFormatter {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
-        guard let date = formatter.date(from: field), formatter.string(from: date) == field else {
-            throw EnrollmentTransportError.terminal
-        }
-        return (field, Int64((date.timeIntervalSince1970 * 1_000).rounded()))
+        return formatter
     }
 
     private static func isHumanText(_ value: String, maximumBytes: Int) -> Bool {

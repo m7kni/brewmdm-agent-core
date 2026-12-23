@@ -4,7 +4,6 @@ set -eu
 repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo_root"
 if [ -z "${CI:-}" ]; then
-    python3 .github/privacy/sweep
     just check
 else
     # CI runs the locked Python checks in the separate policy job.

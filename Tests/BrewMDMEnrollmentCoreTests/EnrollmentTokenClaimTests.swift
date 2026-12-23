@@ -32,6 +32,44 @@ struct EnrollmentTokenClaimTests {
         #expect(await transport.claimCount() == 1)
     }
 
+    @Test(
+        "a transport failure on a pre-authorised claim is reported as an enrolment error",
+        arguments: [
+            (.transportFailedPostDispatch, .retryable(.preapproval)), (.invalidResponse, .retryable(.preapproval)),
+            (.responseTooLarge, .retryable(.preapproval)), (.cancelledPostDispatch, .retryable(.preapproval)),
+            (.cancelledPreDispatch, .cancelled), (.invalidRequest, .terminal),
+        ] as [(EnrollmentHTTPTransportError, EnrollmentTransportError)])
+    func transportFailureIsAnEnrolmentError(
+        _ failure: EnrollmentHTTPTransportError, _ expected: EnrollmentTransportError
+    ) async throws {
+        await #expect(throws: expected) {
+            _ = try await begin(transport: TokenClaimTransport(status: 201, firstFailure: failure))
+        }
+    }
+
+    @Test("a claim whose response was lost is retryable, and the retry proves the replayed claim")
+    func lostClaimResponseIsReplayed() async throws {
+        let transport = TokenClaimTransport(status: 200, firstFailure: .transportFailedPostDispatch)
+        await #expect(throws: EnrollmentTransportError.retryable(.preapproval)) {
+            _ = try await begin(transport: transport)
+        }
+        try await begin(transport: transport).provePreapproval()
+        #expect(await transport.claimCount() == 2)
+        #expect(await transport.signedProofVerified)
+    }
+
+    @Test("a cancelled pre-authorised claim is reported as cancelled and sends nothing")
+    func cancelledClaimIsReportedAsCancelled() async throws {
+        let transport = TokenClaimTransport(status: 201)
+        let attempt = Task {
+            while !Task.isCancelled { await Task.yield() }
+            _ = try await begin(transport: transport)
+        }
+        attempt.cancel()
+        await #expect(throws: EnrollmentTransportError.cancelled) { try await attempt.value }
+        #expect(await transport.claimCount() == 0)
+    }
+
     @Test("managed enrolment goes straight to the claim and proves the device key")
     func managedClaimRequiresDeviceProof() async throws {
         let transport = TokenClaimTransport(status: 201)
@@ -141,8 +179,11 @@ private actor TokenClaimTransport: EnrollmentHTTPTransport {
     private var count = 0
     private var claim: EnrollmentTrustedClaim?
     private(set) var signedProofVerified = false
-    init(status: Int, ignoresIdentity: Bool = false) {
+    /// Thrown once, after the server has recorded the first claim.
+    private var firstFailure: EnrollmentHTTPTransportError?
+    init(status: Int, ignoresIdentity: Bool = false, firstFailure: EnrollmentHTTPTransportError? = nil) {
         self.status = status
+        self.firstFailure = firstFailure
         self.ignoresIdentity = ignoresIdentity
     }
     func claimCount() -> Int { count }
@@ -170,6 +211,10 @@ private actor TokenClaimTransport: EnrollmentHTTPTransport {
                     serialNumber: claimedIdentity["serialNumber"], hardwareUUID: claimedIdentity["hardwareUuid"])
         )
         count += 1
+        if let failure = firstFailure {
+            firstFailure = nil
+            throw failure
+        }
         return EnrollmentHTTPResponse(
             statusCode: status, retryAfter: nil,
             body: try JSONSerialization.data(withJSONObject: created, options: [.sortedKeys, .withoutEscapingSlashes]))

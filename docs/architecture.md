@@ -1,8 +1,16 @@
+---
+kind: explanation
+reader: integrator
+---
+
 # Architecture and use
 
-The package has two library targets and one shared protocol dependency:
+The package has five library targets. Each uses `BrewMDMProtocol`.
+`BrewMDMDeviceReporting` also uses `BrewMDMDeviceProof`, and hashes with SwiftCrypto on Linux.
+`BrewMDMEnrollmentCore` does the same and uses `BrewMDMBuild` too. SwiftCrypto is already a dependency of the protocol, and the
+manifest declares the same version range. The picture shows the build and inventory targets:
 
-![Package dependencies. The two library targets, BrewMDMBuild and BrewMDMInventoryCore, both depend on BrewMDMProtocol.](assets/diagrams/package-dependencies.svg)
+![Dependencies of two of the library targets. BrewMDMBuild and BrewMDMInventoryCore both depend on BrewMDMProtocol.](assets/diagrams/package-dependencies.svg)
 
 The dependency is declared by revision in `Package.swift`. The package
 manifest also derives the compiled protocol-revision define from that one
@@ -95,10 +103,43 @@ retains the bytes, while a definitive response still clears them. The slot
 is lost on process restart. The product owns transport, receipt verification
 and retry scheduling.
 
+`HomebrewInventoryReportClient` in `BrewMDMDeviceReporting` is the other way to deliver a
+snapshot. It sends the upload and handles the receipt and retries itself.
+
+## Device proof and enrolment
+
+`DeviceIdentityProofBuilder` asks a `DeviceIdentitySigningKey` for the public key and
+a signature, then checks the signature before returning a proof. The product
+implements that protocol. This package does not create the key, store it or ask where it is
+kept. The signing-purpose names are fixed strings that a product may pass to another process.
+
+`InteractiveDeviceEnrollmentClient` starts a claim that a person approves (`begin`) or one
+that an enrolment token authorises (`beginManaged`). Both return a capability that proves
+the key and then completes the claim. A retry sends the same signed bytes. The product supplies:
+
+| Input | What the product owns |
+| --- | --- |
+| `DeviceIdentitySigningKey` | The device key and its custody. |
+| `EnrollmentHTTPTransport` | The HTTP client. Its error says whether the request had already been sent. |
+| `EnrollmentPlatformPrefixValidationProviding` | The platform and Homebrew prefix, and the check that the prefix has not changed. |
+
+Claims use version 2 of the protocol, which has no platform member.
+
+## Device sessions and inventory upload
+
+`DeviceSessionClient` answers a server challenge with a device proof and returns a session
+credential. `HomebrewInventoryReportClient` collects one snapshot, uploads it with that
+credential and checks the receipt. It sends the same bytes on every retry, stops after five
+uploads, and opens a new session once if the server refuses the credential.
+
+Both use `DeviceHTTPTransport`, which has three routes: challenge, session and inventory. The product
+supplies the HTTP client. A client with more routes can implement this interface directly or through a small
+adapter. It must throw `AgentHTTPTransportError`. Of those errors, only `transportFailed` leads to another try.
+
 ## Boundary for product code
 
 The core does not perform installation, signing, packaging, notarisation,
-process supervision, or network transport. Both agent products can consume
+process supervision, network transport, or device key custody. Both agent products can consume
 the same protocol-facing behaviour while retaining their own platform and
 deployment boundaries.
 
@@ -111,6 +152,10 @@ release configuration. The target build runs on the current host - running
 it on macOS does not prove that those targets compile on Linux.
 
 `BrewMDMBuildTests` covers build identity and shim asset constants.
+`BrewMDMDeviceProofTests` covers proofs against the protocol vectors and the handling of
+credentials. `BrewMDMDeviceReportingTests` covers sessions, uploads, receipts and
+retry delays. `BrewMDMEnrollmentCoreTests` covers the claim states, retries, refusals and response checks.
+It reads vectors from the pinned protocol checkout, or from `BREWMDM_PROTOCOL_ROOT`.
 `BrewMDMInventoryCoreTests` covers source validation, inventory projection
 and the protocol golden content hash. The hosted workflow checks both build
 variants on arm64 Linux and, when required, arm64 macOS. For pull requests

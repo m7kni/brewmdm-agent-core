@@ -8,7 +8,7 @@
 
 BrewMDM Agent Core is the shared, platform-neutral Swift library package for [BrewMDM](https://brewmdm.app/) endpoint agents. It provides a single implementation boundary for build identity, Homebrew inventory JSON preflight validation and protocol projection, snapshot encoding, and single-slot in-memory delivery coordination - consumed as an immutable tagged SwiftPM dependency rather than copied into product repositories.
 
-> **Pre-v1 status:** BrewMDM is unreleased and has no supported release or security-backport window yet. The macOS agent consumes `BrewMDMBuild` and `BrewMDMInventoryCore` from an immutable core tag, and has not yet adopted the enrolment libraries; the Linux agent bootstrap manifest pins this package without an executable target, and a passing Linux core build does not mean a Linux agent has shipped.
+> **Pre-v1 status:** BrewMDM is unreleased and has no supported release or security-backport window yet. The macOS agent consumes `BrewMDMBuild` and `BrewMDMInventoryCore` from an immutable core tag, and has not yet adopted the enrolment and reporting libraries; the Linux agent bootstrap manifest pins this package without an executable target, and a passing Linux core build does not mean a Linux agent has shipped.
 
 ## Architecture and dependency lockstep
 
@@ -18,12 +18,13 @@ Tags are the release surface for this package (there are no GitHub Releases). Ea
 
 ## Products
 
-This manifest declares four library products and no executable:
+This manifest declares five library products and no executable:
 
 | Product | Responsibility |
 | --- | --- |
 | `BrewMDMBuild` | Selects the `test` or `production` build variant from `BREWMDM_BUILD_VARIANT`, exposes the compiled protocol revision, and publishes command-path shim path and identifier constants derived from the active variant prefix. |
 | `BrewMDMDeviceProof` | Builds and checks device identity proofs with a signer the product supplies, and holds claim secrets and session credentials in memory that is cleared on release. |
+| `BrewMDMDeviceReporting` | Opens a device session and uploads the Homebrew inventory, with bounded retries, over an HTTP transport the product supplies. |
 | `BrewMDMEnrollmentCore` | Runs the enrolment claim, proof and completion steps over an HTTP transport and a platform check that the product supplies. |
 | `BrewMDMInventoryCore` | Runs strict UTF-8 and JSON preflight checks on captured Homebrew bytes, projects installed formulae, casks, catalogue metadata, formula licence metadata, outdated records, and version output into `BrewMDMProtocol` models, encodes validated v2 snapshots, and coordinates single-slot in-memory submission via `HomebrewInventoryReporter`. |
 
@@ -73,11 +74,11 @@ For full module boundaries, preflight limits, error cases, and `HomebrewInventor
 
 ## Scope and non-goals
 
-BrewMDM Agent Core owns only platform-neutral transformation, validation, enrolment-state and build-identity logic. It deliberately excludes:
+BrewMDM Agent Core owns only platform-neutral transformation, validation, enrolment-state, session, upload-retry and build-identity logic. It deliberately excludes:
 
 - Code signing, installer packaging, and notarisation
 - OS integration such as `launchd`, Keychain access, XPC, or process supervision
-- Capturing Homebrew output from a host, persisting pending snapshots across restarts, or performing network transport and retry scheduling
+- Capturing Homebrew output from a host, persisting pending snapshots across restarts, or providing the HTTP client and deciding when to report
 - Creating, storing or protecting the device key
 
 Those boundaries remain with the product repository that ships the endpoint binary.

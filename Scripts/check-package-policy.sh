@@ -60,7 +60,7 @@ if grep -Eq 'BREWMDM_PROTOCOL_REVISION_[0-9a-f]{40}' "$manifest"; then
 fi
 
 count=$(grep -Fc '.product(name: "BrewMDMProtocol", package: "brewmdm-protocol")' "$manifest" || true)
-test "$count" -eq 7 || fail "expected exactly 7 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"brewmdm-protocol\")' in $manifest, found $count"
+test "$count" -eq 9 || fail "expected exactly 9 occurrences of '.product(name: \"BrewMDMProtocol\", package: \"brewmdm-protocol\")' in $manifest, found $count"
 
 count=$(grep -Fc '.package(' "$manifest" || true)
 test "$count" -eq 2 || fail "expected exactly two '.package(' declarations (the protocol and SwiftCrypto) in $manifest, found $count"

@@ -481,7 +481,6 @@ enum EnrollmentApplicationModels {
         _ value: [String: Any],
         expectedPublicKey: String,
         expectedDeviceName: String,
-        expectedPlacement: String?,
         macIdentity: EnrollmentMacIdentity? = nil,
         replayed: Bool = false
     ) throws -> EnrollmentTrustedClaim {
@@ -545,7 +544,7 @@ enum EnrollmentApplicationModels {
                 keyId: keyId,
                 publicKey: expectedPublicKey,
                 deviceName: expectedDeviceName,
-                placement: expectedPlacement,
+                placement: nil,
                 expiresAt: try integer(value, "expiresAt"),
                 preapprovalEnvelope: envelope,
                 approvalProvenance: .organisationalAuthorisation
@@ -605,12 +604,15 @@ enum EnrollmentApplicationModels {
                 receiptValue,
                 "expectedPolicyKeyEpoch"
             )
+            // The token fixes the placement, and only the receipt says what it is.
+            let placementIsExpected =
+                expected.approvalProvenance == .organisationalAuthorisation || placement == expected.placement
             guard instanceId == expected.instanceId,
                 claimId == expected.claimId,
                 deviceId == expected.deviceId,
                 keyId == expected.keyId,
                 deviceName == expected.deviceName,
-                placement == expected.placement,
+                placementIsExpected,
                 deviceAuthorityVersion == expected.deviceAuthorityVersion,
                 expectedPolicyKeyEpoch == expected.expectedPolicyKeyEpoch
             else {

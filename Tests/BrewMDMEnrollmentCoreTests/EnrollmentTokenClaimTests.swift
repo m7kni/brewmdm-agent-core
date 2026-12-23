@@ -108,6 +108,19 @@ struct EnrollmentTokenClaimTests {
         #expect(sent[0] == sent[1])
     }
 
+    @Test("a token proof cancelled while it is sent is sent again unchanged")
+    func cancelledProofIsRepeated() async throws {
+        let transport = TokenClaimTransport(status: 201, firstProofAnswer: { throw CancellationError() })
+        let pending = try await begin(transport: transport)
+        await #expect(throws: EnrollmentTransportError.retryable(.preapproval)) {
+            try await pending.provePreapproval()
+        }
+        try await pending.provePreapproval()
+        let sent = await transport.proofBodies
+        try #require(sent.count == 2)
+        #expect(sent[0] == sent[1])
+    }
+
     @Test("managed enrolment goes straight to the claim and proves the device key")
     func managedClaimRequiresDeviceProof() async throws {
         let transport = TokenClaimTransport(status: 201)
@@ -119,7 +132,7 @@ struct EnrollmentTokenClaimTests {
         )
         let pending = try await client.beginManaged(
             token: Data(repeating: 7, count: DeviceAuthenticationV2Limits.credentialBytes),
-            proposedDeviceName: "Lab Mac mini", proposedPlacement: nil
+            proposedDeviceName: "Lab Mac mini"
         )
         try await pending.provePreapproval()
         #expect(await transport.claimCount() == 1)
@@ -204,7 +217,7 @@ struct EnrollmentTokenClaimTests {
             unixSeconds: { 1_785_753_600 }, idempotencyKey: { "managed-operation-0001" }
         ).beginManaged(
             token: Data(repeating: 7, count: DeviceAuthenticationV2Limits.credentialBytes),
-            proposedDeviceName: "Lab Mac mini", proposedPlacement: nil
+            proposedDeviceName: "Lab Mac mini"
         )
     }
 }
@@ -253,7 +266,7 @@ private actor TokenClaimTransport: EnrollmentHTTPTransport {
         created["bodyDigest"] = digest(bytes)
         claim = try EnrollmentApplicationModels.decodePreauthorisedCreatedClaim(
             created, expectedPublicKey: #require(request["publicKey"] as? String),
-            expectedDeviceName: #require(request["proposedDeviceName"] as? String), expectedPlacement: nil,
+            expectedDeviceName: #require(request["proposedDeviceName"] as? String),
             macIdentity: ignoresIdentity
                 ? nil
                 : EnrollmentMacIdentity(

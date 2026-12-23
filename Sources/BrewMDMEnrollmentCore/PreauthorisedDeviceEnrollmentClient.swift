@@ -59,7 +59,7 @@ enum PreauthorisedDeviceEnrollmentClient {
             let value = try? PreauthorisedEnrollmentProtocolV2.decodeTransport(response.body),
             let claim = try? EnrollmentApplicationModels.decodePreauthorisedCreatedClaim(
                 value, expectedPublicKey: publicKey,
-                expectedDeviceName: proposal.deviceName, expectedPlacement: proposal.placement,
+                expectedDeviceName: proposal.deviceName,
                 macIdentity: proposal.macIdentity, replayed: response.statusCode == 200
             ),
             (try? DeviceAuthenticationProtocolV2.isFresh(

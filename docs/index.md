@@ -1,9 +1,9 @@
 # BrewMDM Agent Core
 
 BrewMDM Agent Core is the shared, platform-neutral Swift package for the
-agent products. It exists so build identity and Homebrew inventory projection
-have one implementation boundary instead of being copied into each product.
-The package is a library-only dependency: its manifest declares the two
+agent products. It exists so build identity, enrolment and Homebrew inventory
+projection have one implementation boundary instead of being copied into each
+product. The package is a library-only dependency: its manifest declares the four
 products listed below and no executable.
 
 ## Products and modules
@@ -11,15 +11,18 @@ products listed below and no executable.
 | Product | Module | Responsibility |
 | --- | --- | --- |
 | `BrewMDMBuild` | `BrewMDMBuild` | Selects the test or production build variant, exposes the compiled protocol revision, and provides the command-path shim asset constants used by the product boundary. |
+| `BrewMDMDeviceProof` | `BrewMDMDeviceProof` | Builds and checks device identity proofs with a signer the product supplies, and holds claim secrets and session credentials in memory. |
+| `BrewMDMEnrollmentCore` | `BrewMDMEnrollmentCore` | Runs the enrolment claim, proof and completion steps over a transport and a platform check the product supplies. |
 | `BrewMDMInventoryCore` | `BrewMDMInventoryCore` | Validates captured source bytes and projects Homebrew inventory, catalogue metadata, licence metadata, outdated records, and version output into protocol models. |
 
-Both targets import the `BrewMDMProtocol` package product. The core owns the
+All four targets import the `BrewMDMProtocol` package product. The core owns the
 shared transformation and identity rules; product repositories own the
 device-facing integration around them.
 
 ## Consumers
 
-The macOS agent source consumes both libraries from an immutable core tag.
+The macOS agent source consumes `BrewMDMBuild` and `BrewMDMInventoryCore` from an
+immutable core tag. It has not yet adopted the enrolment libraries.
 The Linux agent bootstrap manifest pins the same package, but declares no
 executable target. A package pin or a passing Linux core build does not mean
 that a Linux agent has shipped.
@@ -37,6 +40,6 @@ lockstep.
 ## Scope boundary
 
 This package does not own signing, packaging, notarisation, launch services,
-Keychain access, or XPC. Those are product concerns. The inventory library
+Keychain access, XPC, or the custody of a device key. Those are product concerns. The inventory library
 accepts captured bytes and returns protocol-facing values; callers own the
 surrounding device and transport boundaries.

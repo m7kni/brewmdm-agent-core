@@ -21,6 +21,8 @@ let package = Package(
     ],
     products: [
         .library(name: "BrewMDMBuild", targets: ["BrewMDMBuild"]),
+        .library(name: "BrewMDMDeviceProof", targets: ["BrewMDMDeviceProof"]),
+        .library(name: "BrewMDMEnrollmentCore", targets: ["BrewMDMEnrollmentCore"]),
         .library(name: "BrewMDMInventoryCore", targets: ["BrewMDMInventoryCore"]),
     ],
     dependencies: [
@@ -28,6 +30,8 @@ let package = Package(
             url: "https://github.com/m7kni/brewmdm-protocol.git",
             revision: protocolRevision
         ),
+        // The protocol's own range, so a product still resolves one copy. Package.resolved holds the release.
+        .package(url: "https://github.com/apple/swift-crypto.git", "5.4.0"..<"6.0.0"),
     ],
     targets: [
         .target(
@@ -38,12 +42,45 @@ let package = Package(
             swiftSettings: variantSwiftSettings
         ),
         .target(
+            name: "BrewMDMDeviceProof",
+            dependencies: [
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
+            ]
+        ),
+        .target(
+            name: "BrewMDMEnrollmentCore",
+            dependencies: [
+                "BrewMDMBuild",
+                "BrewMDMDeviceProof",
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ]
+        ),
+        .target(
             name: "BrewMDMInventoryCore",
             dependencies: [
                 .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
             ]
         ),
         .testTarget(name: "BrewMDMBuildTests", dependencies: ["BrewMDMBuild"]),
+        .testTarget(
+            name: "BrewMDMDeviceProofTests",
+            dependencies: [
+                "BrewMDMDeviceProof",
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ]
+        ),
+        .testTarget(
+            name: "BrewMDMEnrollmentCoreTests",
+            dependencies: [
+                "BrewMDMBuild",
+                "BrewMDMDeviceProof",
+                "BrewMDMEnrollmentCore",
+                .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
+                .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
+            ]
+        ),
         .testTarget(
             name: "BrewMDMInventoryCoreTests",
             dependencies: [

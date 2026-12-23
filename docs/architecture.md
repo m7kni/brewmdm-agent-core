@@ -1,3 +1,8 @@
+---
+kind: explanation
+reader: integrator
+---
+
 # Architecture and use
 
 The package has two library targets and one shared protocol dependency:

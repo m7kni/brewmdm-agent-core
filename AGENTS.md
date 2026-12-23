@@ -33,7 +33,9 @@ release it selects; a mismatch compiles fine and drifts silently. Re-exporting p
   URL; an agent that selects such a release maps both origins to its one protocol checkout until it
   repins to a release that carries this URL.
 - `BREWMDM_BUILD_VARIANT` must be `test` or `production`; anything else is a manifest-parse failure.
-- Tags are the release surface; there are no GitHub Releases. Never tag a seed or document-only commit.
+- Tags are the release surface. `release-please.yml` makes them: merging its release pull request tags
+  the version and creates a GitHub release. Do not tag by hand, and never edit `CHANGELOG.md` or
+  `.release-please-manifest.json`.
 - macos-agent CI checks this repo out and asserts the full SHA, never the tag.
 - `.gitignore` must cover `codex/` and `docs/superpowers/` before either directory appears.
 

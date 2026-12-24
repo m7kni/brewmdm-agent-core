@@ -1,5 +1,6 @@
 import BrewMDMDeviceProof
 import BrewMDMProtocol
+import CoreFoundation
 import Foundation
 
 public struct HomebrewInventoryReportReceipt: Equatable, Sendable {
@@ -112,14 +113,15 @@ public struct HomebrewInventoryReportClient: Sendable {
                         sawUnauthorized = true
                         // swiftlint:disable:next unneeded_break_in_switch - marks the way out to a new session
                         break
-                    case _ where response.isTemporarilyUnavailable && uploadAttempts < 5:
+                    case _ where response.statusCode == 408 || response.isTemporarilyUnavailable:
+                        guard uploadAttempts < 5 else {
+                            throw HomebrewInventoryReportError.unavailable
+                        }
                         try await sleepBeforeRetry(
                             ordinal: uploadAttempts,
                             retryAfter: response.retryAfter
                         )
                         continue
-                    case _ where response.isTemporarilyUnavailable:
-                        throw HomebrewInventoryReportError.unavailable
                     default:
                         throw HomebrewInventoryReportError.terminal
                     }
@@ -218,7 +220,9 @@ public struct HomebrewInventoryReportClient: Sendable {
                 isCanonicalTimestamp(collectedAt),
                 let acceptedAt = receipt["acceptedAt"] as? String,
                 isCanonicalTimestamp(acceptedAt),
-                let becameCurrent = receipt["becameCurrent"] as? Bool
+                // JSONSerialization also bridges numeric 0 and 1 to Bool.
+                let becameCurrent = receipt["becameCurrent"] as? NSNumber,
+                CFGetTypeID(becameCurrent) == CFBooleanGetTypeID()
             else {
                 throw HomebrewInventoryReportError.terminal
             }
@@ -234,7 +238,7 @@ public struct HomebrewInventoryReportClient: Sendable {
                     id: id,
                     collectedAt: collectedAt,
                     acceptedAt: acceptedAt,
-                    becameCurrent: becameCurrent
+                    becameCurrent: becameCurrent.boolValue
                 )
             )
         } catch let error as HomebrewInventoryReportError {

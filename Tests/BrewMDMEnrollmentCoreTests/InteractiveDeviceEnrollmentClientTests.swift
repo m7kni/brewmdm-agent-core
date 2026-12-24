@@ -445,8 +445,14 @@ struct InteractiveDeviceEnrollmentClientTests {
         #expect(captured[0].1 == captured[1].1)
     }
 
-    @Test("an unrecognized conflict body remains terminal")
-    func rejectsUnrecognizedCompletionConflict() async throws {
+    @Test(
+        "an unrecognized conflict body remains terminal",
+        arguments: [
+            #"{"error":"enrollment-blocked","reason":"unknown","retryable":true}"#,
+            #"{"error":"enrollment-blocked","reason":"active-name-conflict","retryable":1}"#,
+        ]
+    )
+    func rejectsUnrecognizedCompletionConflict(_ response: String) async throws {
         let transport = EnrollmentTestTransport(
             createClaim: { body in
                 EnrollmentHTTPResponse(
@@ -469,7 +475,7 @@ struct InteractiveDeviceEnrollmentClientTests {
                 EnrollmentHTTPResponse(
                     statusCode: 409,
                     retryAfter: nil,
-                    body: Data(#"{"error":"enrollment-blocked","reason":"unknown","retryable":true}"#.utf8)
+                    body: Data(response.utf8)
                 )
             }
         )

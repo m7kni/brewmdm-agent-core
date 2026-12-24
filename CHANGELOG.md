@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.38](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.37...v0.1.38) (2026-12-24)
+
+
+### Features
+
+* **protocol:** pin protocol 4.1.0 ([#210](https://github.com/m7kni/brewmdm-agent-core/issues/210)) ([f8add07](https://github.com/m7kni/brewmdm-agent-core/commit/f8add07ffc24b7bfb8f142737e00224a2a5951bb))
+
 ## [0.1.37](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.36...v0.1.37) (2026-12-23)
 
 

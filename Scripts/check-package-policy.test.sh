@@ -53,7 +53,7 @@ perl -0pi -e 's/\.macOS\("27\.0"\)/.macOS("26.0")/' "$temporary_root/Package.swi
 expect_failure macos-26-platform-floor "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
-perl -0pi -e 's/c71835d229328ad11190fb59c6d3357ab421eaae/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
+perl -0pi -e 's/6db5c3cda055ebb513e7e8233df8672ff34fd1dc/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/' "$temporary_root/Package.swift"
 expect_failure changed-manifest-revision "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.swift" "$temporary_root/Package.swift"
@@ -110,7 +110,7 @@ grep -Fq swift-log "$temporary_root/Package.swift"
 expect_failure extra-package "$temporary_root/Package.swift" "$repo_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"
-perl -0pi -e 's/c71835d229328ad11190fb59c6d3357ab421eaae/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' "$temporary_root/Package.resolved"
+perl -0pi -e 's/6db5c3cda055ebb513e7e8233df8672ff34fd1dc/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/' "$temporary_root/Package.resolved"
 expect_failure changed-resolution "$repo_root/Package.swift" "$temporary_root/Package.resolved"
 
 cp "$repo_root/Package.resolved" "$temporary_root/Package.resolved"

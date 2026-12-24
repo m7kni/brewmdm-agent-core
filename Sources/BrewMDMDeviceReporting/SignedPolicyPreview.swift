@@ -26,6 +26,7 @@ public struct SignedPolicyPreview: Sendable {
     public let allowedTaps: [String]?
     public let upgradeSafety: EffectivePolicyEnvelopeV2UpgradeSafety?
     public let versionCeilings: [VersionCeilingV1]
+    public let versionLockAssignment: VersionLockAssignmentV1?
     public let installedFormulae: Set<String>
 
     public init(
@@ -58,6 +59,7 @@ public struct SignedPolicyPreview: Sendable {
         allowedTaps = signed.payload.allowedTaps
         upgradeSafety = signed.payload.upgradeSafety
         versionCeilings = signed.ceilings
+        versionLockAssignment = signed.assignment
 
         var installed = Set<String>()
         for formula in inventory.content.installed.formulae {
@@ -70,8 +72,9 @@ public struct SignedPolicyPreview: Sendable {
     private struct Authenticated {
         let revision: UInt64
         let issued: UInt64
-        let payload: any PreviewTerms
+        let payload: any CommonPolicyTerms
         let ceilings: [VersionCeilingV1]
+        var assignment: VersionLockAssignmentV1?
     }
 
     private static func authenticate(
@@ -83,17 +86,23 @@ public struct SignedPolicyPreview: Sendable {
             struct Header: Decodable { let protocolVersion: UInt64 }
             switch try JSONDecoder().decode(Header.self, from: bytes).protocolVersion {
             case 2:
-                let envelope = try EffectivePolicyProtocolV2.decodeEffectivePolicyEnvelope(from: bytes)
-                guard try EffectivePolicyProtocolV2.verifyEffectivePolicy(envelope, pinned: pinned) else {
-                    throw EffectivePolicyProtocolError.invalidSignature
-                }
+                let envelope = try VerifiedPolicyV2.verifiedEnvelope(bytes, pinned: pinned)
                 return Authenticated(revision: envelope.effectiveRevision, issued: envelope.issuedAt, payload: envelope.payload, ceilings: [])
+            case 3, 4:
+                let policy = try VerifiedOperationPolicy.authenticate(bytes, pinned: pinned, now: now)
+                return Authenticated(
+                    revision: policy.identity.effectiveRevision, issued: policy.issuedAt, payload: policy.payload,
+                    ceilings: policy.versionCeilings ?? [], assignment: policy.versionLockAssignment)
             case 11:
                 let envelope = try EffectivePolicyProtocolV11.authenticate(bytes, capabilities: ScriptAuthorityV3.readerSet, pinned: pinned, now: now).envelope
-                return Authenticated(revision: envelope.effectiveRevision, issued: envelope.issuedAt, payload: envelope.payload, ceilings: envelope.payload.versionCeilings ?? [])
+                return Authenticated(
+                    revision: envelope.effectiveRevision, issued: envelope.issuedAt, payload: envelope.payload,
+                    ceilings: envelope.payload.versionCeilings ?? [], assignment: envelope.payload.versionLockAssignment)
             case 12:
                 let envelope = try EffectivePolicyProtocolV12.authenticate(bytes, capabilities: CombinedPolicyV12.readerSet, pinned: pinned, now: now).envelope
-                return Authenticated(revision: envelope.effectiveRevision, issued: envelope.issuedAt, payload: envelope.payload, ceilings: envelope.payload.versionCeilings ?? [])
+                return Authenticated(
+                    revision: envelope.effectiveRevision, issued: envelope.issuedAt, payload: envelope.payload,
+                    ceilings: envelope.payload.versionCeilings ?? [], assignment: envelope.payload.versionLockAssignment)
             default: throw Refusal.unsupportedVersion
             }
         } catch let error as Refusal {
@@ -108,16 +117,6 @@ public struct SignedPolicyPreview: Sendable {
     }
 }
 
-/// Only the common terms needed by the display. Keep the original package kinds.
-private protocol PreviewTerms {
-    var formulae: EffectivePolicyRulesV2 { get }
-    var casks: EffectivePolicyRulesV2 { get }
-    var forbiddenPackages: [EffectivePolicyEnvelopeV2PackageReference]? { get }
-    var forbiddenLicences: [String]? { get }
-    var allowedTaps: [String]? { get }
-    var upgradeSafety: EffectivePolicyEnvelopeV2UpgradeSafety? { get }
-}
-
-extension EffectivePolicyPayloadV2: PreviewTerms {}
-extension EffectivePolicyPayloadV11: PreviewTerms {}
-extension EffectivePolicyPayloadV12: PreviewTerms {}
+extension EffectivePolicyPayloadV2: CommonPolicyTerms {}
+extension EffectivePolicyPayloadV11: CommonPolicyTerms {}
+extension EffectivePolicyPayloadV12: CommonPolicyTerms {}

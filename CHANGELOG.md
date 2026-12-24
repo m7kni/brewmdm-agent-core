@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.42](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.41...v0.1.42) (2026-12-24)
+
+
+### Features
+
+* **reporting:** bind formula sessions and verified policy terms to operations ([#221](https://github.com/m7kni/brewmdm-agent-core/issues/221)) ([15dd440](https://github.com/m7kni/brewmdm-agent-core/commit/15dd4406e0777b059b151a08805192c3b0a4802e))
+
 ## [0.1.41](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.40...v0.1.41) (2026-12-24)
 
 

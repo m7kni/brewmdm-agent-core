@@ -25,7 +25,7 @@ func protocolRoot() -> URL {
 struct EnrollmentTokenClaimTests {
     @Test(
         "a status that is not the server's refusal leaves a token claim retryable",
-        arguments: [400, 401, 403, 404, 409, 429, 500, 502, 503, 504])
+        arguments: [400, 401, 403, 404, 408, 409, 429, 500, 502, 503, 504])
     func gatewayFailureRetriesPreauthorisedClaim(_ status: Int) async throws {
         let transport = TokenClaimTransport(status: status)
         await #expect(throws: EnrollmentTransportError.retryable(.preapproval)) {
@@ -90,7 +90,7 @@ struct EnrollmentTokenClaimTests {
     // The server accepts the same token proof again, so nil (a lost answer) is safe to repeat too.
     @Test(
         "a token proof with no clear answer is sent again unchanged",
-        arguments: [nil, 429, 500, 502, 503, 504] as [Int?])
+        arguments: [nil, 408, 429, 500, 502, 503, 504] as [Int?])
     func unclearProofIsRepeated(_ status: Int?) async throws {
         let transport = TokenClaimTransport(
             status: 201,

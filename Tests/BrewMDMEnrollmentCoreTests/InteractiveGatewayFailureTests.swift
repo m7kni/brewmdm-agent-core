@@ -6,7 +6,7 @@ import Testing
 
 @Suite("Interactive enrolment behind a failing gateway")
 struct InteractiveGatewayFailureTests {
-    @Test("a gateway failure after approval keeps the claim and replays the exact completion", arguments: [502, 504])
+    @Test("a gateway failure after approval keeps the claim and replays the exact completion", arguments: [408, 502, 504])
     func gatewayFailureKeepsApprovedClaim(_ status: Int) async throws {
         let challenges = Mutex(0)
         let completions = Mutex([(Data, String)]())
@@ -52,7 +52,7 @@ struct InteractiveGatewayFailureTests {
         #expect(sent[0].1 == sent[1].1)
     }
 
-    @Test("a gateway failure on claim creation is retryable", arguments: [502, 504])
+    @Test("a gateway failure on claim creation is retryable", arguments: [408, 502, 504])
     func gatewayFailureRetriesClaimCreation(_ status: Int) async throws {
         let transport = EnrollmentTestTransport(
             createClaim: { _ in gatewayFailure(status) },
@@ -68,7 +68,7 @@ struct InteractiveGatewayFailureTests {
 
     // The server refuses a second interactive proof once the first has committed,
     // and a gateway failure does not say whether it did.
-    @Test("a gateway failure on an interactive proof does not repeat the proof", arguments: [502, 504])
+    @Test("a gateway failure on an interactive proof does not repeat the proof", arguments: [408, 502, 504])
     func gatewayFailureDoesNotRepeatInteractiveProof(_ status: Int) async throws {
         let transport = EnrollmentTestTransport(
             createClaim: createClaim,

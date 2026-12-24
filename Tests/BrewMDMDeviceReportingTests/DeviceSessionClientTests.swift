@@ -481,12 +481,14 @@ enum HTTPStage: Equatable, Sendable {
 }
 
 enum HTTPStatusFailure: CaseIterable, CustomTestStringConvertible, Sendable {
+    case challenge408
     case challenge429
     case challenge503
     case challenge502
     case challenge504
     case challenge401
     case session401
+    case session408
     case session429
     case session503
     case session502
@@ -495,13 +497,14 @@ enum HTTPStatusFailure: CaseIterable, CustomTestStringConvertible, Sendable {
 
     var stage: HTTPStage {
         switch self {
-        case .challenge429, .challenge503, .challenge502, .challenge504, .challenge401: .challenge
-        case .session401, .session429, .session503, .session502, .session504, .session409: .session
+        case .challenge408, .challenge429, .challenge503, .challenge502, .challenge504, .challenge401: .challenge
+        case .session401, .session408, .session429, .session503, .session502, .session504, .session409: .session
         }
     }
 
     var statusCode: Int {
         switch self {
+        case .challenge408, .session408: 408
         case .challenge429, .session429: 429
         case .challenge503, .session503: 503
         case .challenge502, .session502: 502
@@ -513,7 +516,7 @@ enum HTTPStatusFailure: CaseIterable, CustomTestStringConvertible, Sendable {
 
     var retryAfter: String? {
         switch self {
-        case .challenge429, .session429: "120"
+        case .challenge408, .session408, .challenge429, .session429: "120"
         case .challenge503, .session503: "Mon, 03 Aug 2026 08:10:00 GMT"
         case .challenge502, .challenge504, .session502, .session504: nil
         case .challenge401, .session401, .session409: "must-not-escape-terminal"
@@ -526,7 +529,7 @@ enum HTTPStatusFailure: CaseIterable, CustomTestStringConvertible, Sendable {
             .retryable(retryAfter: nil)
         default:
             switch statusCode {
-            case 429: .retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 120))
+            case 408, 429: .retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 120))
             case 503: .retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 600))
             case 502, 504: .retryable(retryAfter: nil)
             default: .terminal

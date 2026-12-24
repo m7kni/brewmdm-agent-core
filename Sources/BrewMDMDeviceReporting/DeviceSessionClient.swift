@@ -149,6 +149,7 @@ public struct DeviceSessionClient: DeviceSessionAcquiring, Sendable {
             guard Self.isCanonicalIdempotencyKey(key) else {
                 throw DeviceSessionAcquisitionError.terminal
             }
+            try Task.checkCancellation()
             let sessionResponse = try await transport.session(
                 body: submission,
                 idempotencyKey: key

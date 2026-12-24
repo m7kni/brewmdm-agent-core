@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.44](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.43...v0.1.44) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep operation evidence writable across clock corrections ([#227](https://github.com/m7kni/brewmdm-agent-core/issues/227)) ([17750e5](https://github.com/m7kni/brewmdm-agent-core/commit/17750e58de9bd6d4ec09b55742b44c40238ff972))
+* let a fresh inventory follow a backward clock adjustment ([#230](https://github.com/m7kni/brewmdm-agent-core/issues/230)) ([da99504](https://github.com/m7kni/brewmdm-agent-core/commit/da995042bceb197729cf7d2f59b9426a7dacf1f6))
+
+
+### Performance Improvements
+
+* **inventory:** index installed names for outdated package reports ([#229](https://github.com/m7kni/brewmdm-agent-core/issues/229)) ([aa1fed0](https://github.com/m7kni/brewmdm-agent-core/commit/aa1fed018a875314091795c2c75ccfecebe8aba0))
+
 ## [0.1.43](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.42...v0.1.43) (2026-12-24)
 
 

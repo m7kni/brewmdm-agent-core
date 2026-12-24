@@ -377,13 +377,13 @@ struct DeviceSessionClientTests {
                 ))
     }
 
-    @Test("cancellation after challenge stops before session transport")
-    func checksCancellationBetweenRequests() async throws {
+    @Test("cancellation after challenge or proof stops before session transport", arguments: [false, true])
+    func checksCancellationBetweenRequests(_ afterProof: Bool) async throws {
         let candidate = exactCandidateBytes()
         let challenge = try challengeResponse(bodyDigest: digest(candidate))
         let transport = SessionTestTransport(
             challenge: { _ in
-                withUnsafeCurrentTask { $0?.cancel() }
+                if !afterProof { withUnsafeCurrentTask { $0?.cancel() } }
                 return DeviceHTTPResponse(statusCode: 200, retryAfter: nil, body: challenge)
             },
             session: { _, _ in
@@ -391,7 +391,10 @@ struct DeviceSessionClientTests {
                 throw AgentHTTPTransportError.invalidRequest
             }
         )
-        let client = makeClient(transport: transport)
+        let client = makeClient(transport: transport) {
+            if afterProof { withUnsafeCurrentTask { $0?.cancel() } }
+            return "fresh-idempotency-key"
+        }
         let task = Task { try await client.acquireSession() }
 
         await #expect(throws: DeviceSessionAcquisitionError.cancelled) {

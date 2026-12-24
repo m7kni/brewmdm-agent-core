@@ -113,7 +113,7 @@ public struct HomebrewInventoryReportClient: Sendable {
                         sawUnauthorized = true
                         // swiftlint:disable:next unneeded_break_in_switch - marks the way out to a new session
                         break
-                    case _ where response.statusCode == 408 || response.isTemporarilyUnavailable:
+                    case _ where response.isTemporarilyUnavailable:
                         guard uploadAttempts < 5 else {
                             throw HomebrewInventoryReportError.unavailable
                         }

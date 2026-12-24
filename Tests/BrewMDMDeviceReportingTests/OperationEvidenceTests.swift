@@ -14,8 +14,9 @@ private struct OperationProof {
     let failure: Data
     let failureReceipt: Data
 
-    init(_ offer: OperationOfferV1) throws {
+    init(_ offer: OperationOfferV1, deviceTime: UInt64? = nil) throws {
         let now = offer.offeredAt
+        let local = deviceTime ?? now
         func encoded(_ value: some Encodable) throws -> Data {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -33,7 +34,7 @@ private struct OperationProof {
                     autoUpdates: nil, outdated: false)
             ]
             value.contentHash = try HomebrewInventoryConformance.contentHash(for: value.content)
-            value.collectedAt = clock.string(from: Date(timeIntervalSince1970: Double(now) + Double(seconds)))
+            value.collectedAt = clock.string(from: Date(timeIntervalSince1970: Double(local) + Double(seconds)))
             return try encoded(value)
         }
 
@@ -61,16 +62,16 @@ private struct OperationProof {
         let response = OperationResultV1(
             operationId: offer.operationId, deliveryAttemptId: offer.deliveryAttemptId, offerDigest: offer.offerDigest,
             journalDigest: offer.requestDigest, postStateDigest: offer.requestDigest, containmentReportDigest: offer.requestDigest,
-            outputManifest: manifest, completedAt: now + 90)
+            outputManifest: manifest, completedAt: local + 90)
         result = .resultPending(try encoded(response) + Data("\n".utf8))
         let digest = try DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(hashOperationV1(.outputManifest(manifest)))
         resultReceipt = try message(
             OperationSchemaIDsV1.operation_result_receipt,
-            ["acceptedAt": now + 91, "containmentReportDigest": offer.requestDigest, "outputManifestDigest": digest, "targetState": "succeeded"])
+            ["acceptedAt": now + 90, "containmentReportDigest": offer.requestDigest, "outputManifestDigest": digest, "targetState": "succeeded"])
         let refusal: [String: Any] = ["journalDigest": offer.requestDigest, "stage": "prelaunch", "failureReason": "policy-changed"]
-        failure = try message(OperationSchemaIDsV1.operation_failure_request, refusal.merging(["failedAt": now + 60]) { _, new in new })
+        failure = try message(OperationSchemaIDsV1.operation_failure_request, refusal.merging(["failedAt": local + 60]) { _, new in new })
         failureReceipt = try message(
-            OperationSchemaIDsV1.operation_failure_receipt, refusal.merging(["acceptedAt": now + 61, "targetState": "failed"]) { _, new in new })
+            OperationSchemaIDsV1.operation_failure_receipt, refusal.merging(["acceptedAt": now + 60, "targetState": "failed"]) { _, new in new })
     }
 }
 
@@ -78,6 +79,106 @@ private struct OperationProof {
 struct OperationEvidenceTests {
     typealias Refusal = OperationEvidence.Refusal
     typealias Examples = OperationExamples
+
+    private func replacing(_ field: String, with value: Any, in bytes: Data) throws -> Data {
+        var object = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        object[field] = value
+        return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]) + Data("\n".utf8)
+    }
+
+    private func mismatches(_ receipt: Data) throws -> [Data] {
+        try [
+            replacing("operationId", with: "60000000-0000-4000-8000-000000000006", in: receipt),
+            replacing("deliveryAttemptId", with: "70000000-0000-4000-8000-000000000007", in: receipt),
+            replacing("offerDigest", with: Examples.digest(Data("another offer".utf8)), in: receipt),
+        ]
+    }
+
+    @Test("Receipts survive restart with independent clocks", arguments: [-86400, -300, -1, 1, 300, 86400])
+    func clockSkew(seconds: Int) throws {
+        let offer = try Examples.offer(offeredAt: 100_000)
+        let local = UInt64(Int(offer.offeredAt) + seconds)
+        let proof = try OperationProof(offer, deviceTime: local)
+        guard case .startPending(let ack) = proof.ack, case .startAccepted(let start) = proof.start else {
+            Issue.record("Missing receipt")
+            return
+        }
+        var entry = try OperationEvidence(offer: offer)
+        func record(_ event: OperationEvidence.Event, _ offset: UInt64 = 0) throws {
+            try entry.append(event, at: local + offset, currentPolicy: offer.policyIdentity)
+        }
+        func reopened(_ journal: OperationEvidence) throws -> OperationEvidence {
+            try JSONDecoder().decode(OperationEvidence.self, from: JSONEncoder().encode(journal))
+        }
+        try record(.received)
+        try record(proof.preflight)
+        for mismatch in try mismatches(ack) {
+            #expect(throws: Refusal.conflict) { try record(.startPending(acknowledgement: mismatch)) }
+        }
+        try record(proof.ack)
+        entry = try reopened(entry)
+
+        var refused = entry
+        try refused.append(.resultPending(proof.failure), at: local + 60, currentPolicy: nil)
+        refused = try reopened(refused)
+        for mismatch in try mismatches(proof.failureReceipt) {
+            #expect(throws: Refusal.conflict) { try refused.checkCompletion(mismatch) }
+        }
+        let wrongDigest = Examples.digest(Data("another journal".utf8))
+        #expect(throws: Refusal.conflict) { try refused.checkCompletion(replacing("journalDigest", with: wrongDigest, in: proof.failureReceipt)) }
+        try refused.checkCompletion(proof.failureReceipt)
+
+        for mismatch in try mismatches(start) {
+            #expect(throws: Refusal.conflict) { try record(.startAccepted(receipt: mismatch)) }
+        }
+        try record(proof.start)
+        try record(.awaitingInventory, 1)
+        try record(proof.observed, 75)
+        try record(proof.result, 90)
+        entry = try reopened(entry)
+        for mismatch in try mismatches(proof.resultReceipt) {
+            #expect(throws: Refusal.conflict) { try entry.checkCompletion(mismatch) }
+        }
+        for field in ["containmentReportDigest", "outputManifestDigest"] {
+            #expect(throws: Refusal.conflict) { try entry.checkCompletion(replacing(field, with: wrongDigest, in: proof.resultReceipt)) }
+        }
+        try entry.checkCompletion(proof.resultReceipt)
+    }
+
+    @Test("Server receipts cannot precede the offer or each other, even across a restart")
+    func serverOrder() throws {
+        let offer = try Examples.offer()
+        let proof = try OperationProof(offer)
+        let now = offer.offeredAt
+        guard case .startPending(let ack) = proof.ack, case .startAccepted(let start) = proof.start else {
+            Issue.record("Missing receipt")
+            return
+        }
+        var entry = try OperationEvidence(offer: offer)
+        func record(_ event: OperationEvidence.Event, _ offset: UInt64 = 0) throws {
+            try entry.append(event, at: now + offset, currentPolicy: offer.policyIdentity)
+        }
+        try record(.received)
+        try record(proof.preflight)
+        for invalid in [now - 1, offer.leaseExpiresAt] {
+            let receipt = try replacing("acceptedAt", with: invalid, in: ack)
+            #expect(throws: Refusal.conflict) { try record(.startPending(acknowledgement: receipt)) }
+        }
+        try record(.startPending(acknowledgement: replacing("acceptedAt", with: now + 1, in: ack)), 1)
+        var refused = entry
+        try refused.append(.resultPending(proof.failure), at: now + 60, currentPolicy: nil)
+        #expect(throws: Refusal.conflict) { try refused.checkCompletion(replacing("acceptedAt", with: now, in: proof.failureReceipt)) }
+        #expect(throws: Never.self) { try refused.checkCompletion(replacing("acceptedAt", with: now + 59, in: proof.failureReceipt)) }
+        #expect(throws: Refusal.conflict) { try record(proof.start, 2) }
+        try record(.startAccepted(receipt: replacing("acceptedAt", with: now + 2, in: start)), 2)
+        try record(.awaitingInventory, 3)
+        try record(proof.observed, 75)
+        try record(proof.result, 90)
+        entry = try JSONDecoder().decode(OperationEvidence.self, from: JSONEncoder().encode(entry))
+        #expect(throws: Refusal.conflict) { try entry.checkCompletion(replacing("acceptedAt", with: now + 1, in: proof.resultReceipt)) }
+        #expect(throws: Never.self) { try entry.checkCompletion(replacing("acceptedAt", with: now + 89, in: proof.resultReceipt)) }
+        try entry.checkCompletion(replacing("acceptedAt", with: offer.leaseExpiresAt + 1, in: proof.resultReceipt))
+    }
 
     @Test("Every recovered step keeps the original bytes and rejects a different delivery attempt")
     func receipts() throws {
@@ -126,19 +227,17 @@ struct OperationEvidenceTests {
         #expect(entry.events == [.received, proof.preflight, proof.ack, proof.start, .awaitingInventory, proof.observed, proof.result])
     }
 
-    @Test("A lease or policy change prevents start but still permits reporting a refusal")
+    @Test("A local clock reversal or policy change prevents start but still permits reporting a refusal")
     func refusal() throws {
         let offer = try Examples.offer()
         let proof = try OperationProof(offer)
         let now = offer.offeredAt
         var entry = try OperationEvidence(offer: offer)
-        #expect(throws: Refusal.conflict) { try entry.append(.received, at: now - 1, currentPolicy: offer.policyIdentity) }
-        #expect(throws: Refusal.conflict) { try entry.append(.received, at: offer.leaseExpiresAt, currentPolicy: offer.policyIdentity) }
         try entry.append(.received, at: now, currentPolicy: offer.policyIdentity)
         #expect(throws: Refusal.invalidTransition) { try entry.append(proof.start, at: now, currentPolicy: offer.policyIdentity) }
         try entry.append(proof.preflight, at: now, currentPolicy: offer.policyIdentity)
         #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: now, currentPolicy: nil) }
-        #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: offer.leaseExpiresAt, currentPolicy: offer.policyIdentity) }
+        #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: now - 1, currentPolicy: offer.policyIdentity) }
         try entry.append(proof.ack, at: now, currentPolicy: offer.policyIdentity)
         try entry.append(.resultPending(proof.failure), at: offer.leaseExpiresAt, currentPolicy: nil)
         try entry.checkCompletion(proof.failureReceipt)

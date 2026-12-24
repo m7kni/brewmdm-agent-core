@@ -60,13 +60,13 @@ enum OperationExamples {
     ]
 
     static func offer(
-        _ operation: HomebrewPolicyOperationV1 = .install, target: Reference = app, caskPolicy: HomebrewCaskUpgradePolicyV1? = nil
+        _ operation: HomebrewPolicyOperationV1 = .install, target: Reference = app, caskPolicy: HomebrewCaskUpgradePolicyV1? = nil, offeredAt: UInt64 = 1000
     ) throws -> OperationOfferV1 {
         try buildOperationOfferV1(
             OperationOfferDraftV1(
                 operationId: "30000000-0000-4000-8000-000000000003", deliveryAttemptId: "40000000-0000-4000-8000-000000000004",
                 requestDigest: digest(Data("request".utf8)), targetBinding: binding, operation: operation, target: target,
-                caskUpgradePolicy: caskPolicy, policyIdentity: identity, offeredAt: 1000, leaseExpiresAt: 1100))
+                caskUpgradePolicy: caskPolicy, policyIdentity: identity, offeredAt: offeredAt, leaseExpiresAt: offeredAt + 100))
     }
 
     static func policy() throws -> OperationPolicy { try OperationPolicy(identity: identity, authenticatedPayload: payload) }

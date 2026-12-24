@@ -369,7 +369,7 @@ private actor ReportTestSleeps {
     }
 }
 
-private func reportSnapshot() throws -> HomebrewInventorySnapshotV2 {
+func reportSnapshot() throws -> HomebrewInventorySnapshotV2 {
     let installed = HomebrewInventoryContentV1(
         hashRevision: HomebrewInventoryProtocolV1.contentHashRevision,
         sourceFormat: HomebrewInventoryProtocolV1.sourceFormat,

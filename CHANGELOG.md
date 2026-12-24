@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.39](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.38...v0.1.39) (2026-12-24)
+
+
+### Features
+
+* **policy:** verify signed package policy for offline previews ([#212](https://github.com/m7kni/brewmdm-agent-core/issues/212)) ([9ad2d20](https://github.com/m7kni/brewmdm-agent-core/commit/9ad2d20fa0b72dae361d77d1bce5b4b5f5f6e630))
+
 ## [0.1.38](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.37...v0.1.38) (2026-12-24)
 
 

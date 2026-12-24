@@ -14,6 +14,8 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
         case preflightAccepted(plan: Data, preState: Data)
         case startPending(acknowledgement: Data)
         case startAccepted(receipt: Data)
+        /// If a clock correction invalidates a scan, repeat this marker on the
+        /// corrected clock, wait for the next second and collect a fresh snapshot.
         case awaitingInventory
         case observed(Data)
         case resultPending(Data)
@@ -54,6 +56,7 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
         // Replay against the recorded policy. A newer policy may block a new start
         // but must never prevent recovery of an operation that already started.
         for step in history { try append(step.event, at: step.at, currentPolicy: offer.policyIdentity) }
+        guard steps.count == history.count else { throw Refusal.invalidTransition }
     }
 
     public mutating func append(_ event: Event, at now: UInt64, currentPolicy: PolicyIdentityV1?) throws {
@@ -63,6 +66,10 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
         let previous = steps.last?.at ?? now
         switch (phase, event) {
         case (nil, .received), (.startAccepted, .awaitingInventory): break
+        case (.awaitingInventory, .awaitingInventory) where now < previous:
+            // Replace only the lower bound for a fresh scan. The start receipt
+            // stays final, and repeated corrections cannot grow the journal.
+            steps.removeLast()
         case (.received, .preflightAccepted(let bytes, let preState)):
             guard bytes.count <= OperationTransportLimitsV1.messageIngressBytes else { throw Refusal.unsafe }
             let plan = try JSONDecoder().decode(HomebrewDependencyPlanV2.self, from: bytes)
@@ -150,8 +157,12 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
         let snapshot = try HomebrewInventoryConformance.decodeSnapshotV2(from: bytes)
         let clock = ISO8601DateFormatter()
         clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        // If the clock stepped backwards during collection, accept only a
-        // snapshot from the current second. Otherwise keep the original window.
+        // A repeated wall-clock interval can include the preflight timestamp.
+        // It can never turn the preflight itself into a post-launch observation.
+        if !preflight, case .preflightAccepted(_, let before) = steps[1].event {
+            guard try HomebrewInventoryConformance.decodeSnapshotV2(from: before).collectedAt != snapshot.collectedAt else { throw Refusal.conflict }
+        }
+        // Without a new marker there is no evidence for a longer window.
         let earliest = now < previous ? Double(now) : Double(previous) + (preflight ? 0 : 1)
         guard let time = clock.date(from: snapshot.collectedAt)?.timeIntervalSince1970,
             time < Double(now) + 1, time >= earliest

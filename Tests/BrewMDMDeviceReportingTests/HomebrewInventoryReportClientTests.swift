@@ -114,6 +114,21 @@ struct HomebrewInventoryReportClientTests {
         #expect(delays.count == 4)
     }
 
+    @Test("the receipt preserves both Boolean values", arguments: [true, false])
+    func receiptBooleanFlag(_ flag: Bool) async throws {
+        let client = try clientWithReceiptFlag(NSNumber(value: flag))
+        let result = try await client.report()
+        #expect(result.receipt.becameCurrent == flag)
+    }
+
+    @Test("the receipt rejects numeric values for becameCurrent", arguments: [0, 1])
+    func receiptNumericFlag(_ number: Int) async throws {
+        let client = try clientWithReceiptFlag(NSNumber(value: number))
+        await #expect(throws: HomebrewInventoryReportError.terminal) {
+            _ = try await client.report()
+        }
+    }
+
     @Test("rejects a success receipt with unknown or missing fields")
     func strictReceipt() async throws {
         let malformed = try JSONSerialization.data(
@@ -200,8 +215,8 @@ struct HomebrewInventoryReportClientTests {
         #expect(delays == [600, 600])
     }
 
-    @Test("a gateway failure retries the exact retained bytes with backoff", arguments: [502, 504])
-    func gatewayFailureRetriesInventory(_ status: Int) async throws {
+    @Test("a timeout or gateway failure retries the exact retained bytes with backoff", arguments: [408, 502, 504])
+    func transientStatusRetriesInventory(_ status: Int) async throws {
         let transport = ReportTestTransport(
             inventoryResults: [
                 .success(DeviceHTTPResponse(statusCode: status, retryAfter: nil, body: Data())),
@@ -226,8 +241,8 @@ struct HomebrewInventoryReportClientTests {
         #expect(await sleeps.values == [2.5])
     }
 
-    @Test("repeated gateway failures stop at the five attempt budget", arguments: [502, 504])
-    func gatewayFailureInventoryBudget(_ status: Int) async throws {
+    @Test("repeated timeouts or gateway failures stop at five uploads", arguments: [408, 502, 504])
+    func transientStatusInventoryBudget(_ status: Int) async throws {
         let transport = ReportTestTransport(
             inventoryResults: Array(
                 repeating: .success(DeviceHTTPResponse(statusCode: status, retryAfter: nil, body: Data())),
@@ -396,7 +411,18 @@ func reportSnapshot() throws -> HomebrewInventorySnapshotV2 {
     )
 }
 
-private func committedResponse() throws -> Data {
+private func clientWithReceiptFlag(_ flag: NSNumber) throws -> HomebrewInventoryReportClient {
+    let body = try committedResponse(becameCurrent: flag)
+    return HomebrewInventoryReportClient(
+        collect: { try reportSnapshot() },
+        sessionAcquirer: ReportTestSessions(),
+        transport: ReportTestTransport(
+            inventoryResults: [.success(DeviceHTTPResponse(statusCode: 200, retryAfter: nil, body: body))]
+        )
+    )
+}
+
+private func committedResponse(becameCurrent: NSNumber = NSNumber(value: true)) throws -> Data {
     try JSONSerialization.data(
         withJSONObject: [
             "status": "committed",
@@ -404,7 +430,7 @@ private func committedResponse() throws -> Data {
                 "id": "123e4567-e89b-42d3-a456-426614174001",
                 "collectedAt": "2026-08-03T08:00:00Z",
                 "acceptedAt": "2026-08-03T08:00:01.123456Z",
-                "becameCurrent": true,
+                "becameCurrent": becameCurrent,
             ],
         ],
         options: [.sortedKeys]

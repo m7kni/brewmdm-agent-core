@@ -113,7 +113,7 @@ public struct HomebrewInventoryReportClient: Sendable {
                         sawUnauthorized = true
                         // swiftlint:disable:next unneeded_break_in_switch - marks the way out to a new session
                         break
-                    case _ where response.statusCode == 408 || response.isTemporarilyUnavailable:
+                    case _ where response.isTemporarilyUnavailable:
                         guard uploadAttempts < 5 else {
                             throw HomebrewInventoryReportError.unavailable
                         }
@@ -258,18 +258,19 @@ public struct HomebrewInventoryReportClient: Sendable {
     private static func isCanonicalTimestamp(_ value: String) -> Bool {
         guard
             value.range(
-                of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$"#,
+                of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z\z"#,
                 options: .regularExpression
             ) != nil
         else {
             return false
         }
+        // Foundation normalises impossible dates. Round-trip the calendar
+        // fields only, so the formatter cannot round a fractional second.
+        let wholeSeconds = String(value.prefix(19)) + "Z"
         let formatter = ISO8601DateFormatter()
-        formatter.formatOptions =
-            value.contains(".")
-            ? [.withInternetDateTime, .withFractionalSeconds]
-            : [.withInternetDateTime]
-        return formatter.date(from: value) != nil
+        formatter.formatOptions = [.withInternetDateTime]
+        guard let date = formatter.date(from: wholeSeconds) else { return false }
+        return formatter.string(from: date) == wholeSeconds
     }
 }
 

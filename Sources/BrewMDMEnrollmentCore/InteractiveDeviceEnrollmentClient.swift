@@ -1,6 +1,7 @@
 import BrewMDMBuild
 import BrewMDMDeviceProof
 import BrewMDMProtocol
+import CoreFoundation
 import Foundation
 
 #if canImport(CryptoKit)
@@ -340,7 +341,8 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
             )
             // The server refuses a second interactive proof, so a 502 or 504, which may
             // follow a commit, ends this claim.
-            if [429, 503].contains(response.statusCode) || (proofIsRepeatable && (500...599).contains(response.statusCode)) {
+            let repeatableFailure = response.statusCode == 408 || (500...599).contains(response.statusCode)
+            if [429, 503].contains(response.statusCode) || (proofIsRepeatable && repeatableFailure) {
                 phase = .awaitingPreapproval(claim)
                 throw EnrollmentTransportError.retryable(.preapproval)
             }
@@ -831,7 +833,8 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
             let value = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             value["error"] as? String == "enrollment-blocked",
             value["reason"] as? String == "active-name-conflict",
-            value["retryable"] as? Bool == true
+            let retryable = value["retryable"] as? NSNumber,
+            CFGetTypeID(retryable) == CFBooleanGetTypeID(), retryable.boolValue
         else {
             return nil
         }

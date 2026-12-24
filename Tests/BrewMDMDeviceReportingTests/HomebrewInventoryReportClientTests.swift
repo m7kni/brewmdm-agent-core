@@ -129,6 +129,25 @@ struct HomebrewInventoryReportClientTests {
         }
     }
 
+    @Test(
+        "a success receipt must contain a real calendar time",
+        arguments: ["2026-02-29T08:00:01Z", "2026-04-31T08:00:01.123456Z", "2026-08-03T08:00:01Z\n"]
+    )
+    func rejectsInvalidReceiptTime(_ timestamp: String) async throws {
+        let client = clientWithReceipt(try committedResponse(acceptedAt: timestamp))
+        await #expect(throws: HomebrewInventoryReportError.terminal) {
+            _ = try await client.report()
+        }
+    }
+
+    @Test("a leap day receipt keeps the server's fractional precision")
+    func acceptsLeapDayReceipt() async throws {
+        let timestamp = "2028-02-29T23:59:59.999999Z"
+        let client = clientWithReceipt(try committedResponse(acceptedAt: timestamp))
+        let result = try await client.report()
+        #expect(result.receipt.acceptedAt == timestamp)
+    }
+
     @Test("rejects a success receipt with unknown or missing fields")
     func strictReceipt() async throws {
         let malformed = try JSONSerialization.data(
@@ -412,7 +431,10 @@ func reportSnapshot() throws -> HomebrewInventorySnapshotV2 {
 }
 
 private func clientWithReceiptFlag(_ flag: NSNumber) throws -> HomebrewInventoryReportClient {
-    let body = try committedResponse(becameCurrent: flag)
+    clientWithReceipt(try committedResponse(becameCurrent: flag))
+}
+
+private func clientWithReceipt(_ body: Data) -> HomebrewInventoryReportClient {
     return HomebrewInventoryReportClient(
         collect: { try reportSnapshot() },
         sessionAcquirer: ReportTestSessions(),
@@ -422,14 +444,17 @@ private func clientWithReceiptFlag(_ flag: NSNumber) throws -> HomebrewInventory
     )
 }
 
-private func committedResponse(becameCurrent: NSNumber = NSNumber(value: true)) throws -> Data {
+private func committedResponse(
+    becameCurrent: NSNumber = NSNumber(value: true),
+    acceptedAt: String = "2026-08-03T08:00:01.123456Z"
+) throws -> Data {
     try JSONSerialization.data(
         withJSONObject: [
             "status": "committed",
             "receipt": [
                 "id": "123e4567-e89b-42d3-a456-426614174001",
                 "collectedAt": "2026-08-03T08:00:00Z",
-                "acceptedAt": "2026-08-03T08:00:01.123456Z",
+                "acceptedAt": acceptedAt,
                 "becameCurrent": becameCurrent,
             ],
         ],

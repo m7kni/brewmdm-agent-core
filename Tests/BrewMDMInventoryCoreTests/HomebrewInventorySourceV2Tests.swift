@@ -605,6 +605,17 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
         )
     }
 
+    func testParseVersionsHandlesTerminalLineEndings() throws {
+        let output = Data("Homebrew 6.0.14\r\nHomebrew/homebrew-core (git revision abc)\r\n".utf8)
+        XCTAssertEqual(try HomebrewInventorySourceV2.parseVersions(output).homebrewVersion, "6.0.14")
+
+        for invalid in ["Homebrew 1.0\r\nHomebrew 2.0\r\n", "Homebrew 1.0\r2"] {
+            assertSourceError(.invalidVersionOutput) {
+                try HomebrewInventorySourceV2.parseVersions(Data(invalid.utf8))
+            }
+        }
+    }
+
     func testParseVersionsRejectsInvalidLineCardinalityAndProtocolTokens() {
         let invalidOutputs = [
             "Workbrew 1.0",

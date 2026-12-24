@@ -133,21 +133,17 @@ public struct OperationPolicy: Sendable {
     }
 
     /// Evaluates install-candidate evidence entirely from the verified policy and
-    /// endpoint-collected metadata. Unknown evidence is visible but never blocks.
+    /// endpoint-collected metadata. Missing licences are non-blocking. Invalid evidence
+    /// cannot be used to admit a candidate.
     public func evaluateCandidate(
         _ evidence: InstallCandidateLicenceEvidenceV1
     ) -> OperationCandidatePolicyEvaluation {
-        guard let bytes = try? JSONEncoder().encode(evidence),
-            (try? LicenceEvidenceProtocolV1.decode(bytes)) == evidence,
-            let direct = evidence.packages.first(where: { $0.direct })
-        else {
-            return OperationCandidatePolicyEvaluation(
-                directFinding: .unknown,
-                closureFindings: [],
-                coverageComplete: false,
-                blocksAdmission: false
-            )
-        }
+        validatedCandidate(evidence)
+            ?? OperationCandidatePolicyEvaluation(directFinding: .unknown, closureFindings: [], coverageComplete: false, blocksAdmission: true)
+    }
+
+    func validatedCandidate(_ evidence: InstallCandidateLicenceEvidenceV1) -> OperationCandidatePolicyEvaluation? {
+        guard (try? Self.validate(evidence)) == evidence, let direct = evidence.packages.first(where: { $0.direct }) else { return nil }
 
         let directFinding = finding(for: direct)
         let closureFindings = evidence.packages
@@ -168,6 +164,25 @@ public struct OperationPolicy: Sendable {
             blocksAdmission: directFinding == .forbiddenLicence
                 || directFinding == .forbiddenPackage
         )
+    }
+
+    /// The v1 decoder requires every licenceExpression key. Swift's synthesised encoder
+    /// omits nil optionals, so restore explicit nulls before applying the strict codec.
+    private static func validate(_ evidence: InstallCandidateLicenceEvidenceV1) throws -> InstallCandidateLicenceEvidenceV1 {
+        guard evidence.packages.count <= InstallCandidateLicenceLimitsV1.packageEvidenceEntries else { throw LicenceEvidenceProtocolError.invalidProtocol }
+        var bytes = try JSONEncoder().encode(evidence)
+        if evidence.packages.contains(where: { $0.licenceExpression == nil }) {
+            guard bytes.count <= InstallCandidateLicenceLimitsV1.outerIngressBytes,
+                var object = try JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                var packages = object["packages"] as? [[String: Any]]
+            else { throw LicenceEvidenceProtocolError.invalidProtocol }
+            for index in packages.indices where packages[index]["licenceExpression"] == nil {
+                packages[index]["licenceExpression"] = NSNull()
+            }
+            object["packages"] = packages
+            bytes = try JSONSerialization.data(withJSONObject: object)
+        }
+        return try LicenceEvidenceProtocolV1.decode(bytes)
     }
 
     private func finding(

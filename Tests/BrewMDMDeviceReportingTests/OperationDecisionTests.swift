@@ -113,6 +113,7 @@ struct OperationDecisionTests {
         var evidence = Examples.evidence("GPL-3.0-only")
         evidence.packages[1].licenceExpression = nil
         evidence.packages[1].closureDepth = 0
+        #expect(policy.evaluateCandidate(evidence).blocksAdmission)
         #expect(throws: Refusal.containmentUnknown) {
             try check.recheckAfterStart(state: state, policy: policy, prediction: plan, evidence: evidence)
         }

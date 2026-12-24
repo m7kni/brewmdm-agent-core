@@ -69,9 +69,10 @@ public struct OperationPlan: Sendable {
         else { throw .containmentUnknown }
         if plan.operation != .uninstall && policy.requiresCandidateLicenceEvidence {
             guard let evidence, evidence.candidate.identity == plan.target.identity,
-                evidence.candidate.kind.rawValue == plan.target.kind.rawValue
+                evidence.candidate.kind.rawValue == plan.target.kind.rawValue,
+                let evaluation = policy.validatedCandidate(evidence)
             else { throw .containmentUnknown }
-            guard !policy.evaluateCandidate(evidence).blocksAdmission else { throw .predictedMemberDenied }
+            guard !evaluation.blocksAdmission else { throw .predictedMemberDenied }
         }
     }
 

@@ -207,15 +207,31 @@ public enum HomebrewInventorySourceV2 {
         _ records: [RawOutdatedRecord],
         identities: [HomebrewInventoryIdentityV1]
     ) throws -> [HomebrewInventoryOutdatedRecordV2] {
-        try records.map { record in
-            let name = record.name.utf8
-            let candidates = identities.filter { identity in
-                // Swift String equality can match different byte spellings of an identity.
-                if identity.token.utf8.elementsEqual(name) { return true }
-                guard let tap = identity.tap else { return false }
-                return "\(tap)/\(identity.token)".utf8.elementsEqual(name)
+        guard !records.isEmpty else { return [] }
+        enum Match {
+            case unique(HomebrewInventoryIdentityV1)
+            case ambiguous
+        }
+
+        // Swift String equality can match different byte spellings of an identity.
+        // Bare and qualified names share a namespace within each package kind.
+        var matches: [[UInt8]: Match] = [:]
+        func insert(_ name: [UInt8], identity: HomebrewInventoryIdentityV1) {
+            matches[name] = matches[name] == nil ? .unique(identity) : .ambiguous
+        }
+        for identity in identities {
+            let token = Array(identity.token.utf8)
+            insert(token, identity: identity)
+            if let tap = identity.tap {
+                var qualified = Array(tap.utf8)
+                qualified.append(0x2F)
+                qualified.append(contentsOf: token)
+                insert(qualified, identity: identity)
             }
-            guard candidates.count == 1, let identity = candidates.first else {
+        }
+
+        return try records.map { record in
+            guard case .unique(let identity)? = matches[Array(record.name.utf8)] else {
                 throw HomebrewInventorySourceError.invalidProjectedContent(
                     .init(.invalidContent, path: ["outdated", "identity"])
                 )

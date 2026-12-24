@@ -554,6 +554,59 @@ final class HomebrewInventorySourceV2Tests: XCTestCase {
         }
     }
 
+    func testOutdatedDistinguishesKindsAndRequiresOneMatch() throws {
+        let installedSource = #"""
+            {"formulae":[
+                {"name":"shared","tap":"example/tools","installed":[{"version":"1","installed_on_request":true}],
+                 "linked_keg":"1","keg_only":false,"pinned":false,"outdated":true},
+                {"name":"shared","tap":null,"installed":[{"version":"1","installed_on_request":true}],
+                 "linked_keg":"1","keg_only":false,"pinned":false,"outdated":false}
+            ],"casks":[
+                {"token":"shared","tap":"example/tools","installed":"1","pinned":false,
+                 "pinned_version":null,"auto_updates":null,"outdated":true}
+            ]}
+            """#
+        let installed = try HomebrewInventorySourceV2.decodeAndProject(Data(installedSource.utf8))
+        for name in ["shared", "missing"] {
+            assertSourceError(.invalidProjectedContent(.init(.invalidContent, path: ["outdated", "identity"]))) {
+                try HomebrewInventorySourceV2.decodeOutdatedAndProject(
+                    Data(sourceWithFormulae([outdatedRecord(name)]).utf8), installed: installed
+                )
+            }
+        }
+        let formula = outdatedRecord("example/tools/shared")
+        let cask = outdatedRecord("shared")
+        let source = #"{"formulae":[\#(formula)],"casks":[\#(cask)]}"#
+        let projected = try HomebrewInventorySourceV2.decodeOutdatedAndProject(Data(source.utf8), installed: installed)
+        XCTAssertEqual(projected.formulae.map(\.identity), [installed.formulae[1].identity])
+        XCTAssertEqual(projected.casks.map(\.identity), [installed.casks[0].identity])
+        let emptySource = Data(sourceWithFormulae([]).utf8)
+        let empty = try HomebrewInventorySourceV2.decodeOutdatedAndProject(
+            emptySource, installed: HomebrewInventorySourceV2.decodeAndProject(emptySource)
+        )
+        XCTAssertTrue(empty.formulae.isEmpty && empty.casks.isEmpty)
+    }
+
+    func testOutdatedProjectsLargeInventoryInIdentityOrder() throws {
+        let names = (0..<2_000).map { "item-\(10_000 + $0)" }
+        let formulae = names.enumerated().map { index, name in
+            #"""
+            {"name":"\#(name)","tap":"example/tools","installed":[{"version":"1","installed_on_request":true}],
+             "linked_keg":"1","keg_only":false,"pinned":false,"outdated":\#(index.isMultiple(of: 4))}
+            """#
+        }
+        let installed = try HomebrewInventorySourceV2.decodeAndProject(Data(sourceWithFormulae(formulae).utf8))
+        let selected = stride(from: 0, to: names.count, by: 4).map { names[$0] }
+        let records = selected.reversed().map { outdatedRecord("example/tools/\($0)") }
+        let data = Data(sourceWithFormulae(records).utf8)
+        let projection = try HomebrewInventorySourceV2.decodeOutdatedAndProject(data, installed: installed)
+        XCTAssertEqual(projection.formulae.map(\.identity.token), selected)
+    }
+
+    private func outdatedRecord(_ name: String) -> String {
+        #"{"name":"\#(name)","installed_versions":["1"],"current_version":"2","pinned":false,"pinned_version":null}"#
+    }
+
     func testDecodeOutdatedAndProjectRequiresExactIdentityBytes() throws {
         let installedSource = #"""
             {"formulae":[{

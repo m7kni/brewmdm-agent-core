@@ -169,8 +169,19 @@ struct OperationEvidenceTests {
         try refused.append(.resultPending(proof.failure), at: now + 60, currentPolicy: nil)
         #expect(throws: Refusal.conflict) { try refused.checkCompletion(replacing("acceptedAt", with: now, in: proof.failureReceipt)) }
         #expect(throws: Never.self) { try refused.checkCompletion(replacing("acceptedAt", with: now + 59, in: proof.failureReceipt)) }
-        #expect(throws: Refusal.conflict) { try record(proof.start, 2) }
+        for invalid in [now, offer.leaseExpiresAt] {
+            let receipt = try replacing("acceptedAt", with: invalid, in: start)
+            #expect(throws: Refusal.conflict) { try record(.startAccepted(receipt: receipt), 2) }
+        }
         try record(.startAccepted(receipt: replacing("acceptedAt", with: now + 2, in: start)), 2)
+
+        var interrupted = entry
+        let failure = try replacing("stage", with: "post-start", in: proof.failure)
+        let receipt = try replacing("stage", with: "post-start", in: proof.failureReceipt)
+        try interrupted.append(.resultPending(failure), at: now + 60, currentPolicy: nil)
+        #expect(throws: Refusal.conflict) { try interrupted.checkCompletion(replacing("acceptedAt", with: now + 1, in: receipt)) }
+        #expect(throws: Never.self) { try interrupted.checkCompletion(replacing("acceptedAt", with: now + 2, in: receipt)) }
+
         try record(.awaitingInventory, 3)
         try record(proof.observed, 75)
         try record(proof.result, 90)

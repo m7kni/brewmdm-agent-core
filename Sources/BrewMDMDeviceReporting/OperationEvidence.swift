@@ -20,8 +20,9 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
 
         fileprivate var requiresCurrentPolicy: Bool {
             switch self {
-            case .received, .preflightAccepted, .startPending, .startAccepted: true
-            case .awaitingInventory, .observed, .resultPending: false
+            case .received, .preflightAccepted, .startPending: true
+            // The server may accept a start whose answer arrives after the lease or policy ends.
+            case .startAccepted, .awaitingInventory, .observed, .resultPending: false
             }
         }
     }
@@ -76,7 +77,7 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
             try match(ack.operationId, ack.deliveryAttemptId, ack.offerDigest, ack.acceptedAt, previous...now)
         case (.startPending, .startAccepted(let bytes)):
             let receipt = try decodeOperationStartReceiptV1(bytes)
-            guard receipt.policyIdentity == offer.policyIdentity else { throw Refusal.conflict }
+            guard receipt.policyIdentity == offer.policyIdentity, receipt.acceptedAt < offer.leaseExpiresAt else { throw Refusal.conflict }
             try match(receipt.operationId, receipt.deliveryAttemptId, receipt.offerDigest, receipt.acceptedAt, previous...now)
         case (.awaitingInventory, .observed(let bytes)):
             try checkInventory(bytes, after: previous, at: now, preflight: false)

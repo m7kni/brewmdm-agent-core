@@ -130,10 +130,30 @@ struct OperationEvidenceTests {
         try entry.append(.received, at: now, currentPolicy: offer.policyIdentity)
         #expect(throws: Refusal.invalidTransition) { try entry.append(proof.start, at: now, currentPolicy: offer.policyIdentity) }
         try entry.append(proof.preflight, at: now, currentPolicy: offer.policyIdentity)
+        #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: now, currentPolicy: nil) }
+        #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: offer.leaseExpiresAt, currentPolicy: offer.policyIdentity) }
         try entry.append(proof.ack, at: now, currentPolicy: offer.policyIdentity)
-        #expect(throws: Refusal.conflict) { try entry.append(proof.start, at: now, currentPolicy: nil) }
         try entry.append(.resultPending(proof.failure), at: offer.leaseExpiresAt, currentPolicy: nil)
         try entry.checkCompletion(proof.failureReceipt)
+    }
+
+    @Test("A start accepted within the lease is kept when its answer arrives late")
+    func lateStart() throws {
+        let offer = try Examples.offer()
+        let proof = try OperationProof(offer)
+        var entry = try OperationEvidence(offer: offer)
+        for event in [.received, proof.preflight, proof.ack] { try entry.append(event, at: offer.offeredAt, currentPolicy: offer.policyIdentity) }
+        guard case .startAccepted(let receipt) = proof.start else {
+            Issue.record("Missing start receipt")
+            return
+        }
+        var fields = try #require(JSONSerialization.jsonObject(with: receipt) as? [String: Any])
+        fields["acceptedAt"] = offer.leaseExpiresAt
+        let late = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys, .withoutEscapingSlashes]) + Data("\n".utf8)
+        #expect(throws: Refusal.conflict) { try entry.append(.startAccepted(receipt: late), at: offer.leaseExpiresAt, currentPolicy: offer.policyIdentity) }
+        try entry.append(proof.start, at: offer.leaseExpiresAt, currentPolicy: nil)
+        let reopened = try JSONDecoder().decode(OperationEvidence.self, from: JSONEncoder().encode(entry))
+        #expect(reopened == entry && reopened.phase == proof.start)
     }
 
     @Test("Existing journal bytes reopen only when all recorded transitions are valid")

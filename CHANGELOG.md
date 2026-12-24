@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.40](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.39...v0.1.40) (2026-12-24)
+
+
+### Features
+
+* **policy:** share package operation decisions and recovery rules ([#218](https://github.com/m7kni/brewmdm-agent-core/issues/218)) ([db0edf4](https://github.com/m7kni/brewmdm-agent-core/commit/db0edf4ce2a4a0cc7a4f5ea46a66a41143f68b54))
+
+
+### Bug Fixes
+
+* preserve repeatable requests on timeout and validate inventory receipts ([#217](https://github.com/m7kni/brewmdm-agent-core/issues/217)) ([5f03649](https://github.com/m7kni/brewmdm-agent-core/commit/5f0364977064a2120526b0c4bdb25ab8e3f5ab5e))
+* **reporting:** retry inventory timeouts and validate receipt flags ([#213](https://github.com/m7kni/brewmdm-agent-core/issues/213)) ([f814cb5](https://github.com/m7kni/brewmdm-agent-core/commit/f814cb57603ff9e68fd58aaeac3bcddbee6e95bb))
+
 ## [0.1.39](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.38...v0.1.39) (2026-12-24)
 
 

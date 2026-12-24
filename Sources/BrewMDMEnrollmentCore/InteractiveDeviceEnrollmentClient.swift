@@ -341,7 +341,8 @@ actor EnrollmentCapabilityState: EnrollmentCapabilityBacking {
             )
             // The server refuses a second interactive proof, so a 502 or 504, which may
             // follow a commit, ends this claim.
-            if [429, 503].contains(response.statusCode) || (proofIsRepeatable && (500...599).contains(response.statusCode)) {
+            let repeatableFailure = response.statusCode == 408 || (500...599).contains(response.statusCode)
+            if [429, 503].contains(response.statusCode) || (proofIsRepeatable && repeatableFailure) {
                 phase = .awaitingPreapproval(claim)
                 throw EnrollmentTransportError.retryable(.preapproval)
             }

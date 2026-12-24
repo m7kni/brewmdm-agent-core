@@ -14,17 +14,23 @@ import Crypto
 
 @Suite("Device session client")
 struct DeviceSessionClientTests {
-    @Test("one cycle binds the exact candidate challenge proof receipt and issued session")
-    func acquiresBoundIssuedSession() async throws {
+    @Test("one cycle binds the exact candidate challenge proof receipt and issued session", arguments: [DeviceSessionClient.Reader.automatic, .linuxFormulaOperations])
+    func acquiresBoundIssuedSession(reader: DeviceSessionClient.Reader) async throws {
         let signingKey = SessionTestSigningKey()
-        let candidate = exactCandidateBytes()
+        let candidate = reader == .automatic ? exactCandidateBytes() : formulaCandidate
         let challenge = try challengeResponse(bodyDigest: digest(candidate))
         let credentialBytes = Data(32...63)
         let transport = SessionTestTransport(
             challenge: { body in
                 #expect(body == candidate)
-                let decoded = try ReaderCandidateCodecV10.decode(body)
-                #expect(decoded.readerCapabilities == expectedReaderCapabilities)
+                switch reader {
+                case .automatic:
+                    let decoded = try ReaderCandidateCodecV10.decode(body)
+                    #expect(decoded.readerCapabilities == expectedReaderCapabilities)
+                case .linuxFormulaOperations:
+                    let decoded = try ReaderCandidateCodecV11.decode(body)
+                    #expect(decoded.readerCapabilities == ["linux-formula-operations-reader/v1"])
+                }
                 return DeviceHTTPResponse(statusCode: 200, retryAfter: nil, body: challenge)
             },
             session: { body, idempotencyKey in
@@ -64,6 +70,7 @@ struct DeviceSessionClientTests {
             keyId: trustedKeyId,
             proofBuilder: DeviceIdentityProofBuilder(signingKey: signingKey),
             transport: transport,
+            reader: reader,
             idempotencyKey: { "fresh-idempotency-key" }
         )
 
@@ -104,6 +111,34 @@ struct DeviceSessionClientTests {
         #expect(object["schemaId"] as? String == "urn:brewmdm:protocol:reader-capability-candidate:v10", "missing v10 tap trust reader challenge")
         let decoded = try ReaderCandidateCodecV10.decode(body)
         #expect(decoded.readerCapabilities == expectedReaderCapabilities)
+    }
+
+    private var formulaCandidate: Data {
+        Data(
+            (#"{"deviceId":"123e4567-e89b-42d3-a456-426614174002","keyId":"123e4567-e89b-42d3-a456-426614174003","#
+                + #""readerCapabilities":["linux-formula-operations-reader/v1"],"schemaId":"urn:brewmdm:protocol:reader-capability-candidate:v11"}"#).utf8)
+    }
+
+    @Test(
+        "formula reader refusals reach the caller without negotiating another reader",
+        arguments: [
+            ReaderRefusal(statusCode: 409, body: #"{"cause":"c","error":"reader-pair-required","retryable":false}"#),
+            ReaderRefusal(statusCode: 400, body: #"{"error":"invalid-request"}"#),
+        ]
+    )
+    func formulaRefusal(_ refusal: ReaderRefusal) async throws {
+        let sent = SentChallengeBodies()
+        let transport = SessionTestTransport(
+            challenge: { body in
+                sent.record(body)
+                return DeviceHTTPResponse(statusCode: refusal.statusCode, retryAfter: nil, body: Data(refusal.body.utf8))
+            },
+            session: { _, _ in throw AgentHTTPTransportError.invalidRequest })
+        await #expect(throws: DeviceSessionAcquisitionError.terminal) {
+            _ = try await makeClient(transport: transport, reader: .linuxFormulaOperations).acquireSession()
+        }
+        #expect(sent.bodies == [formulaCandidate])
+        #expect(transport.requestCounts() == [1, 0])
     }
 
     @Test(
@@ -743,6 +778,7 @@ private func client(
 
 private func makeClient(
     transport: any DeviceHTTPTransport,
+    reader: DeviceSessionClient.Reader = .automatic,
     signingKey: any DeviceIdentitySigningKey = SessionTestSigningKey(),
     idempotencyKey: @escaping @Sendable () throws -> String = {
         "fresh-idempotency-key"
@@ -754,6 +790,7 @@ private func makeClient(
         keyId: trustedKeyId,
         proofBuilder: DeviceIdentityProofBuilder(signingKey: signingKey),
         transport: transport,
+        reader: reader,
         idempotencyKey: idempotencyKey,
         now: { Date(timeIntervalSince1970: 1_785_744_000) }
     )

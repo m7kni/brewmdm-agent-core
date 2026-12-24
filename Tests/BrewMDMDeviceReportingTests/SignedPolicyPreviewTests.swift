@@ -98,6 +98,39 @@ struct SignedPolicyPreviewTests {
         return try JSONDecoder().decode(DeviceEnrollmentBindingV5.self, from: Data(json.utf8))
     }
 
+    @Test("A v2 operation binds the verified signed bytes and compact signature list")
+    func operationIdentity() throws {
+        let device = try binding()
+        let authority = PreviewAuthority(device: device)
+        let context = PolicyTrustBootstrapContextV2(
+            instanceId: device.instanceId, deviceId: device.deviceId, activeDeviceKeyFingerprint: device.deviceKeyFingerprint,
+            deviceAuthorityVersion: device.deviceAuthorityVersion, canonicalOrigin: device.origin, expectedPolicyKeyEpoch: 1)
+        let pinned = try EffectivePolicyProtocolV2.verifyBootstrap(EffectivePolicyProtocolV2.decodeBootstrap(from: authority.bootstrap()), context: context)
+        let bytes = try authority.policy(version: 2)
+        var envelope = try EffectivePolicyProtocolV2.decodeEffectivePolicyEnvelope(from: bytes)
+        let signatures = #"[{"epoch":1,"signature":"\#(envelope.signatures[0].signature)"}]"#
+        let input = try EffectivePolicyProtocolV2.buildSignedBytes(envelope) + Data(signatures.utf8)
+        let expected = EffectivePolicyProtocolV2.encodeCanonicalBase64URL(Data(SHA256.hash(data: input)))
+        let formatted = try JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: bytes), options: [.prettyPrinted, .sortedKeys])
+        for wire in [bytes, formatted] {
+            let verified = try VerifiedPolicyV2.authenticate(wire, pinned: pinned, now: referenceTime)
+            #expect(verified.envelope == envelope)
+            #expect(verified.identity == PolicyIdentityV1(effectiveRevision: 3, authenticatedEnvelopeDigest: expected))
+        }
+
+        let wrongKey = try PreviewAuthority(device: device).policy(version: 2)
+        let wrongDevice = try authority.policy(version: 2, target: device.instanceId)
+        envelope.effectiveRevision += 1
+        let tampered = try JSONEncoder().encode(envelope)
+        envelope.signatures = []
+        let unsigned = try JSONEncoder().encode(envelope)
+        for invalid in [wrongKey, wrongDevice, tampered, unsigned, try authority.policy(version: 2, issued: referenceTime + 1)] {
+            #expect(throws: EffectivePolicyProtocolError.self) {
+                _ = try VerifiedPolicyV2.authenticate(invalid, pinned: pinned, now: referenceTime)
+            }
+        }
+    }
+
     @Test("The three reader formats retain package kinds and applicable ceilings", arguments: [2, 11, 12])
     func normalisesTerms(version: Int) throws {
         let device = try binding()

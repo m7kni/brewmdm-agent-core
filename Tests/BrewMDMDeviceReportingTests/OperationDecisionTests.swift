@@ -71,11 +71,50 @@ struct OperationDecisionTests {
             // The strict codec requires the licenceExpression key even for missing evidence.
             if expression == nil {
                 #expect(throws: LicenceEvidenceProtocolError.invalidProtocol) { try LicenceEvidenceProtocolV1.decode(JSONEncoder().encode(Examples.evidence(nil))) }
-                #expect(answer.closureFindings.isEmpty)
-            } else {
-                #expect(answer.closureFindings.map(\.finding) == [.forbiddenLicence])
             }
+            #expect(answer.closureFindings.map(\.finding) == [.forbiddenLicence])
             #expect(answer.coverageComplete == (expected != .unknown))
+        }
+    }
+
+    @Test("Missing licence evidence never hides a direct licence or package refusal")
+    func partialEvidence() throws {
+        let policy = try Examples.policy()
+        let state = try OperationPackageState(entries: [])
+        let plan = Examples.plan(references: [Examples.app, Examples.dependency])
+        let check = try OperationPlan(offer: Examples.offer(), policy: policy, state: state, prediction: plan)
+        var evidence = Examples.evidence("GPL-3.0-only")
+        evidence.packages[1].licenceExpression = nil
+        let answer = policy.evaluateCandidate(evidence)
+        #expect(answer.directFinding == .forbiddenLicence)
+        #expect(answer.closureFindings.map(\.finding) == [.unknown])
+        #expect(!answer.coverageComplete)
+        #expect(answer.blocksAdmission)
+        #expect(throws: Refusal.predictedMemberDenied) {
+            try check.recheckAfterStart(state: state, policy: policy, prediction: plan, evidence: evidence)
+        }
+
+        evidence.packages[0].licenceExpression = nil
+        try check.recheckAfterStart(state: state, policy: policy, prediction: plan, evidence: evidence)
+        evidence.candidate.identity = "homebrew/core/forbidden"
+        evidence.packages[0].package = evidence.candidate
+        let refusal = policy.evaluateCandidate(evidence)
+        #expect(refusal.directFinding == .forbiddenPackage)
+        #expect(refusal.blocksAdmission)
+        #expect(!refusal.coverageComplete)
+    }
+
+    @Test("A malformed dependency is distinct from a missing licence at handoff")
+    func invalidEvidence() throws {
+        let policy = try Examples.policy()
+        let state = try OperationPackageState(entries: [])
+        let plan = Examples.plan(references: [Examples.app, Examples.dependency])
+        let check = try OperationPlan(offer: Examples.offer(), policy: policy, state: state, prediction: plan)
+        var evidence = Examples.evidence("GPL-3.0-only")
+        evidence.packages[1].licenceExpression = nil
+        evidence.packages[1].closureDepth = 0
+        #expect(throws: Refusal.containmentUnknown) {
+            try check.recheckAfterStart(state: state, policy: policy, prediction: plan, evidence: evidence)
         }
     }
 

@@ -241,7 +241,8 @@ public enum HomebrewInventorySourceV2 {
         let workbrewPrefix = "Workbrew "
         var homebrewVersions: [String] = []
         var workbrewVersions: [String] = []
-        for line in output.split(separator: "\n", omittingEmptySubsequences: false) {
+        // Swift treats a terminal's CRLF as a single Character.
+        for line in output.split(whereSeparator: { $0 == "\n" || $0 == "\r\n" }) {
             if line.hasPrefix(homebrewPrefix) {
                 homebrewVersions.append(String(line.dropFirst(homebrewPrefix.count)))
             }

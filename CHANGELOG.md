@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.41](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.40...v0.1.41) (2026-12-24)
+
+
+### Features
+
+* **operations:** validate and replay formula operation evidence ([#219](https://github.com/m7kni/brewmdm-agent-core/issues/219)) ([3238c87](https://github.com/m7kni/brewmdm-agent-core/commit/3238c87dee9bea108158ca529e3d8c2365a366be))
+
 ## [0.1.40](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.39...v0.1.40) (2026-12-24)
 
 

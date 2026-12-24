@@ -1,5 +1,6 @@
 import BrewMDMDeviceProof
 import BrewMDMProtocol
+import CoreFoundation
 import Foundation
 
 public struct HomebrewInventoryReportReceipt: Equatable, Sendable {
@@ -219,7 +220,9 @@ public struct HomebrewInventoryReportClient: Sendable {
                 isCanonicalTimestamp(collectedAt),
                 let acceptedAt = receipt["acceptedAt"] as? String,
                 isCanonicalTimestamp(acceptedAt),
-                let becameCurrent = receipt["becameCurrent"] as? Bool
+                // JSONSerialization also bridges numeric 0 and 1 to Bool.
+                let becameCurrent = receipt["becameCurrent"] as? NSNumber,
+                CFGetTypeID(becameCurrent) == CFBooleanGetTypeID()
             else {
                 throw HomebrewInventoryReportError.terminal
             }
@@ -235,7 +238,7 @@ public struct HomebrewInventoryReportClient: Sendable {
                     id: id,
                     collectedAt: collectedAt,
                     acceptedAt: acceptedAt,
-                    becameCurrent: becameCurrent
+                    becameCurrent: becameCurrent.boolValue
                 )
             )
         } catch let error as HomebrewInventoryReportError {

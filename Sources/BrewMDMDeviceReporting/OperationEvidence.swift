@@ -58,9 +58,9 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
 
     public mutating func append(_ event: Event, at now: UInt64, currentPolicy: PolicyIdentityV1?) throws {
         if event.requiresCurrentPolicy, currentPolicy != offer.policyIdentity { throw Refusal.conflict }
-        // Journal steps, inventory and outgoing results use the device clock.
+        // The transition sequence orders the journal. A wall clock correction
+        // cannot reorder a server receipt or undo a launch.
         let previous = steps.last?.at ?? now
-        guard now >= previous else { throw Refusal.conflict }
         switch (phase, event) {
         case (nil, .received), (.startAccepted, .awaitingInventory): break
         case (.received, .preflightAccepted(let bytes, let preState)):
@@ -84,7 +84,7 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
         case (.awaitingInventory, .observed(let bytes)):
             try checkInventory(bytes, after: previous, at: now, preflight: false)
         case (_, .resultPending(let bytes)):
-            try checkResult(bytes, times: previous...now)
+            try checkResult(bytes, times: min(previous, now)...now)
         default: throw Refusal.invalidTransition
         }
         steps.append(Step(event: event, at: now))
@@ -150,8 +150,11 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
         let snapshot = try HomebrewInventoryConformance.decodeSnapshotV2(from: bytes)
         let clock = ISO8601DateFormatter()
         clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        // If the clock stepped backwards during collection, accept only a
+        // snapshot from the current second. Otherwise keep the original window.
+        let earliest = now < previous ? Double(now) : Double(previous) + (preflight ? 0 : 1)
         guard let time = clock.date(from: snapshot.collectedAt)?.timeIntervalSince1970,
-            time < Double(now) + 1, time >= Double(previous) + (preflight ? 0 : 1)
+            time < Double(now) + 1, time >= earliest
         else { throw Refusal.conflict }
     }
 }

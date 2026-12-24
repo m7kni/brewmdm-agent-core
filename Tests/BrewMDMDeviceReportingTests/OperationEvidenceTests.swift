@@ -238,7 +238,51 @@ struct OperationEvidenceTests {
         #expect(entry.events == [.received, proof.preflight, proof.ack, proof.start, .awaitingInventory, proof.observed, proof.result])
     }
 
-    @Test("A local clock reversal or policy change prevents start but still permits reporting a refusal")
+    @Test("A five-minute clock correction does not strand a receipt, observation or result", arguments: 1...6)
+    func clockCorrection(before index: Int) throws {
+        let offer = try Examples.offer()
+        let now = offer.offeredAt
+        let original = try OperationProof(offer)
+        let corrected = try OperationProof(offer, deviceTime: now - 300)
+        var entry = try OperationEvidence(offer: offer)
+        let events: [OperationEvidence.Event] = [
+            .received, index == 1 ? corrected.preflight : original.preflight, original.ack, original.start,
+            .awaitingInventory, index <= 5 ? corrected.observed : original.observed, corrected.result,
+        ]
+        let offsets: [UInt64] = [0, 0, 0, 0, 1, 75, 90]
+        for (step, event) in events.enumerated() {
+            let time = now + offsets[step] - (step >= index ? 300 : 0)
+            if step == index, step == 5 || step == 6 {
+                let stale = try OperationProof(offer, deviceTime: now - 301)
+                for proof in [stale, original] {
+                    #expect(throws: Refusal.conflict) {
+                        try entry.append(step == 5 ? proof.observed : proof.result, at: time, currentPolicy: offer.policyIdentity)
+                    }
+                }
+            }
+            try entry.append(event, at: time, currentPolicy: offer.policyIdentity)
+            entry = try JSONDecoder().decode(OperationEvidence.self, from: JSONEncoder().encode(entry))
+        }
+        #expect(entry.events == events)
+        try entry.checkCompletion(corrected.resultReceipt)
+    }
+
+    @Test("A prelaunch refusal can be reported after a backward clock correction")
+    func clockCorrectionBeforeFailure() throws {
+        let offer = try Examples.offer()
+        let now = offer.offeredAt
+        let original = try OperationProof(offer)
+        let corrected = try OperationProof(offer, deviceTime: now - 300)
+        var entry = try OperationEvidence(offer: offer)
+        for event in [.received, original.preflight, original.ack] {
+            try entry.append(event, at: now, currentPolicy: offer.policyIdentity)
+        }
+        try entry.append(.resultPending(corrected.failure), at: now - 240, currentPolicy: nil)
+        let reopened = try JSONDecoder().decode(OperationEvidence.self, from: JSONEncoder().encode(entry))
+        try reopened.checkCompletion(corrected.failureReceipt)
+    }
+
+    @Test("A changed policy or an out-of-order server receipt still prevents start after a local clock reversal")
     func refusal() throws {
         let offer = try Examples.offer()
         let proof = try OperationProof(offer)
@@ -248,8 +292,14 @@ struct OperationEvidenceTests {
         #expect(throws: Refusal.invalidTransition) { try entry.append(proof.start, at: now, currentPolicy: offer.policyIdentity) }
         try entry.append(proof.preflight, at: now, currentPolicy: offer.policyIdentity)
         #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: now, currentPolicy: nil) }
-        #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: now - 1, currentPolicy: offer.policyIdentity) }
-        try entry.append(proof.ack, at: now, currentPolicy: offer.policyIdentity)
+        #expect(throws: Refusal.conflict) { try entry.append(proof.ack, at: now - 1, currentPolicy: nil) }
+        guard case .startPending(let ack) = proof.ack else {
+            Issue.record("Missing acknowledgement")
+            return
+        }
+        let early = try replacing("acceptedAt", with: now - 1, in: ack)
+        #expect(throws: Refusal.conflict) { try entry.append(.startPending(acknowledgement: early), at: now - 1, currentPolicy: offer.policyIdentity) }
+        try entry.append(proof.ack, at: now - 1, currentPolicy: offer.policyIdentity)
         try entry.append(.resultPending(proof.failure), at: offer.leaseExpiresAt, currentPolicy: nil)
         try entry.checkCompletion(proof.failureReceipt)
     }

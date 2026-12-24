@@ -59,12 +59,13 @@ private struct PreviewAuthority {
             payload["versionCeilings"] = [["package": ["kind": "formula", "identity": "homebrew/core/git"], "maximumVersion": "2.45"]]
         }
         if assigned {
-            payload["versionLockAssignment"] = [
-                "schemaId": "urn:brewmdm:protocol:version-lock-assignment:v1", "schemaVersion": 1,
-                "semantic": "advisory-desired-state", "requiredConsumerCapability": VersionLockProtocolV1.capability,
-                "effectiveRevision": 3, "manifestDigest": String(repeating: "a", count: 64), "snapshotId": "snapshot",
-                "issuedAt": "2026-08-03T06:00:00Z",
-            ] as [String: Any]
+            payload["versionLockAssignment"] =
+                [
+                    "schemaId": "urn:brewmdm:protocol:version-lock-assignment:v1", "schemaVersion": 1,
+                    "semantic": "advisory-desired-state", "requiredConsumerCapability": VersionLockProtocolV1.capability,
+                    "effectiveRevision": 3, "manifestDigest": String(repeating: "a", count: 64), "snapshotId": "snapshot",
+                    "issuedAt": "2026-08-03T06:00:00Z",
+                ] as [String: Any]
         }
         payload["schemaRevision"] = "brewmdm.effective-policy/v\(version)"
         if version == 12 {
@@ -176,7 +177,7 @@ struct SignedPolicyPreviewTests {
         #expect(policy.signingKeyEpoch == 1)
         #expect(policy.payload.formulae.required == ["homebrew/core/git"])
         #expect(policy.payload.forbiddenPackages == [.init(kind: .cask, identity: "homebrew/cask/other")])
-        #expect(policy.upgradeSafety?.quietHours?.startMinute == 60)
+        #expect(policy.upgradeSafety?.quietHours.startMinute == 60)
         #expect(policy.versionCeilings?.first?.maximumVersion == (version == 4 ? "2.45" : nil))
         #expect(policy.versionLockAssignment?.snapshotId == (version == 2 ? nil : "snapshot"))
         #expect(policy.versionLockAssignment?.manifestDigest == (version == 2 ? nil : String(repeating: "a", count: 64)))
@@ -198,6 +199,12 @@ struct SignedPolicyPreviewTests {
         let expected = EffectivePolicyProtocolV2.encodeCanonicalBase64URL(Data(SHA256.hash(data: signed + signatures)))
         #expect(policy.identity == PolicyIdentityV1(effectiveRevision: 3, authenticatedEnvelopeDigest: expected))
 
+        let otherEpoch = PolicyPinnedTrustV2(
+            instanceId: pinned.instanceId, deviceId: pinned.deviceId, policyKeyEpoch: 2,
+            policyRootPublicKey: pinned.policyRootPublicKey, policyRootFingerprint: pinned.policyRootFingerprint)
+        #expect(throws: EffectivePolicyProtocolError.invalidTrust) {
+            _ = try VerifiedOperationPolicy.authenticate(bytes, pinned: otherEpoch, now: referenceTime)
+        }
         var wrongTrust = pinned
         wrongTrust.policyRootFingerprint = device.deviceKeyFingerprint
         #expect(throws: EffectivePolicyProtocolError.invalidTrust) {
@@ -205,6 +212,12 @@ struct SignedPolicyPreviewTests {
         }
         #expect(throws: EffectivePolicyProtocolError.invalidTrust) {
             _ = try VerifiedOperationPolicy.authenticate(bytes, pinned: pinned, now: referenceTime - 1)
+        }
+        var changed = wire
+        changed["baselineRevision"] = 2
+        let tampered = try JSONSerialization.data(withJSONObject: changed)
+        #expect(throws: EffectivePolicyProtocolError.invalidSignature) {
+            _ = try VerifiedOperationPolicy.authenticate(tampered, pinned: pinned, now: referenceTime)
         }
         wire["protocolVersion"] = 99
         let newer = try JSONSerialization.data(withJSONObject: wire)
@@ -228,8 +241,9 @@ struct SignedPolicyPreviewTests {
         ]
         inventory.contentHash = try HomebrewInventoryConformance.contentHash(for: inventory.content)
         let preview = try SignedPolicyPreview(
-            policy: authority.policy(version: version, cask: true, indirect: true), bootstrap: authority.bootstrap(),
+            policy: authority.policy(version: version, cask: true, indirect: true, assigned: version == 3 || version == 4), bootstrap: authority.bootstrap(),
             device: device, inventory: inventory, at: Date(timeIntervalSince1970: TimeInterval(referenceTime)), maximumAge: 7200)
+        #expect(preview.versionLockAssignment?.snapshotId == (version == 3 || version == 4 ? "snapshot" : nil))
         #expect(preview.revision == 3)
         #expect(preview.issuedAt == referenceTime)
         #expect(preview.formulae.required == ["homebrew/core/git"])

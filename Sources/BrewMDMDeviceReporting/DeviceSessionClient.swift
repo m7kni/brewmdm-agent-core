@@ -77,6 +77,14 @@ public enum DeviceSessionAcquisitionError: Error, Equatable, Sendable,
 }
 
 public struct DeviceSessionClient: DeviceSessionAcquiring, Sendable {
+    public enum Reader: Sendable {
+        /// Offer the tap trust reader and negotiate the script reader on older servers.
+        case automatic
+        /// Require the formula operations reader. The caller decides how to handle refusal.
+        case linuxFormulaOperations
+    }
+
+    private let reader: Reader
     private static let sessionRoute = "/agent/v1/authentication/session"
 
     private let instanceId: String
@@ -93,6 +101,7 @@ public struct DeviceSessionClient: DeviceSessionAcquiring, Sendable {
         keyId: String,
         proofBuilder: DeviceIdentityProofBuilder,
         transport: any DeviceHTTPTransport,
+        reader: Reader = .automatic,
         idempotencyKey: @escaping @Sendable () throws -> String,
         now: @escaping @Sendable () -> Date = Date.init
     ) {
@@ -101,6 +110,7 @@ public struct DeviceSessionClient: DeviceSessionAcquiring, Sendable {
         self.keyId = keyId
         self.proofBuilder = proofBuilder
         self.transport = transport
+        self.reader = reader
         self.idempotencyKey = idempotencyKey
         self.now = now
     }
@@ -115,11 +125,19 @@ public struct DeviceSessionClient: DeviceSessionAcquiring, Sendable {
                 throw DeviceSessionAcquisitionError.terminal
             }
 
-            var candidateBytes = try ReaderCandidateCodecV10.encode(
-                ReaderCapabilityCandidateV10(deviceId: deviceId, keyId: keyId)
-            )
+            var candidateBytes: Data
+            switch reader {
+            case .automatic:
+                candidateBytes = try ReaderCandidateCodecV10.encode(
+                    ReaderCapabilityCandidateV10(deviceId: deviceId, keyId: keyId)
+                )
+            case .linuxFormulaOperations:
+                candidateBytes = try ReaderCandidateCodecV11.encode(
+                    ReaderCapabilityCandidateV11(deviceId: deviceId, keyId: keyId)
+                )
+            }
             var challengeResponse = try await transport.challenge(body: candidateBytes)
-            if Self.needsScriptReader(challengeResponse) {
+            if reader == .automatic, Self.needsScriptReader(challengeResponse) {
                 try Task.checkCancellation()
                 candidateBytes = try ReaderCandidateCodecV9.encode(
                     ReaderCapabilityCandidateV9(deviceId: deviceId, keyId: keyId)

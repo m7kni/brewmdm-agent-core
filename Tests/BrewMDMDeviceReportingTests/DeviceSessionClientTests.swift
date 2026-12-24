@@ -29,7 +29,8 @@ struct DeviceSessionClientTests {
                     #expect(decoded.readerCapabilities == expectedReaderCapabilities)
                 case .linuxFormulaOperations:
                     let decoded = try ReaderCandidateCodecV11.decode(body)
-                    #expect(decoded.readerCapabilities == ["linux-formula-operations-reader/v1"])
+                    #expect(decoded.readerCapabilities == LinuxFormulaReaderV11.readerSet)
+                    #expect(decoded.readerCapabilities.contains("linux-formula-operations-reader/v1"))
                 }
                 return DeviceHTTPResponse(statusCode: 200, retryAfter: nil, body: challenge)
             },
@@ -114,9 +115,11 @@ struct DeviceSessionClientTests {
     }
 
     private var formulaCandidate: Data {
-        Data(
-            (#"{"deviceId":"123e4567-e89b-42d3-a456-426614174002","keyId":"123e4567-e89b-42d3-a456-426614174003","#
-                + #""readerCapabilities":["linux-formula-operations-reader/v1"],"schemaId":"urn:brewmdm:protocol:reader-capability-candidate:v11"}"#).utf8)
+        let capabilities = LinuxFormulaReaderV11.readerSet.joined(separator: #"",""#)
+        let fixture =
+            #"{"deviceId":"123e4567-e89b-42d3-a456-426614174002","keyId":"123e4567-e89b-42d3-a456-426614174003","#
+            + #""readerCapabilities":["\#(capabilities)"],"schemaId":"urn:brewmdm:protocol:reader-capability-candidate:v11"}"#
+        return Data(fixture.utf8)
     }
 
     @Test(

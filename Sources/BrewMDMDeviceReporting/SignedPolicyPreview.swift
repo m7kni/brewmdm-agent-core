@@ -83,10 +83,7 @@ public struct SignedPolicyPreview: Sendable {
             struct Header: Decodable { let protocolVersion: UInt64 }
             switch try JSONDecoder().decode(Header.self, from: bytes).protocolVersion {
             case 2:
-                let envelope = try EffectivePolicyProtocolV2.decodeEffectivePolicyEnvelope(from: bytes)
-                guard try EffectivePolicyProtocolV2.verifyEffectivePolicy(envelope, pinned: pinned) else {
-                    throw EffectivePolicyProtocolError.invalidSignature
-                }
+                let envelope = try VerifiedPolicyV2.verifiedEnvelope(bytes, pinned: pinned)
                 return Authenticated(revision: envelope.effectiveRevision, issued: envelope.issuedAt, payload: envelope.payload, ceilings: [])
             case 11:
                 let envelope = try EffectivePolicyProtocolV11.authenticate(bytes, capabilities: ScriptAuthorityV3.readerSet, pinned: pinned, now: now).envelope

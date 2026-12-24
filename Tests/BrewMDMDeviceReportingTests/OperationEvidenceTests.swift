@@ -267,6 +267,36 @@ struct OperationEvidenceTests {
         try entry.checkCompletion(corrected.resultReceipt)
     }
 
+    @Test("A fresh, slow inventory can follow a clock correction while waiting or collecting", arguments: [false, true])
+    func slowInventory(stepDuringCollection: Bool) throws {
+        let offer = try Examples.offer()
+        let now = offer.offeredAt
+        let proof = try OperationProof(offer)
+        let corrected = try OperationProof(offer, deviceTime: now - 300)
+        var entry = try OperationEvidence(offer: offer)
+        func record(_ event: OperationEvidence.Event, _ at: UInt64) throws {
+            try entry.append(event, at: at, currentPolicy: offer.policyIdentity)
+            entry = try JSONDecoder().decode(OperationEvidence.self, from: JSONEncoder().encode(entry))
+        }
+        for event in [OperationEvidence.Event.received, proof.preflight, proof.ack, proof.start] {
+            try record(event, now)
+        }
+        try record(.awaitingInventory, now + 1)
+        if stepDuringCollection {
+            // The scan straddled the step. Discard it and sample again.
+            #expect(throws: Refusal.conflict) { try record(proof.observed, now - 230) }
+        }
+        try record(.awaitingInventory, now - 230)
+        #expect(entry.events.count == 5)
+        guard case .preflightAccepted(_, let old) = proof.preflight else { throw Refusal.unsafe }
+        #expect(throws: Refusal.conflict) { try record(.observed(old), now + 2) }
+        let earlier = try OperationProof(offer, deviceTime: now - 306)
+        #expect(throws: Refusal.conflict) { try record(earlier.observed, now - 215) }
+        try record(corrected.observed, now - 215)
+        try record(corrected.result, now - 210)
+        try entry.checkCompletion(corrected.resultReceipt)
+    }
+
     @Test("A prelaunch refusal can be reported after a backward clock correction")
     func clockCorrectionBeforeFailure() throws {
         let offer = try Examples.offer()

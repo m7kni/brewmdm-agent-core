@@ -32,7 +32,9 @@ private struct PreviewAuthority {
         return try JSONEncoder().encode(value)
     }
 
-    func policy(version: Int = 12, issued: UInt64 = referenceTime, target: String? = nil, cask: Bool = false, indirect: Bool = false) throws -> Data {
+    func policy(
+        version: Int = 12, issued: UInt64 = referenceTime, target: String? = nil, cask: Bool = false, indirect: Bool = false, assigned: Bool = false
+    ) throws -> Data {
         let rules = EffectivePolicyRulesV2(admission: .open, allowed: [], required: ["homebrew/core/git"], prohibited: ["homebrew/core/tree"])
         let empty = EffectivePolicyRulesV2(admission: .open, allowed: [], required: cask ? ["homebrew/cask/app"] : [], prohibited: [])
         let terms = EffectivePolicyPayloadV2(
@@ -53,7 +55,17 @@ private struct PreviewAuthority {
         let encoded = try JSONEncoder().encode(envelope)
         var fields = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         var payload = try #require(fields["payload"] as? [String: Any])
-        payload["versionCeilings"] = [["package": ["kind": "formula", "identity": "homebrew/core/git"], "maximumVersion": "2.45"]]
+        if version != 3 {
+            payload["versionCeilings"] = [["package": ["kind": "formula", "identity": "homebrew/core/git"], "maximumVersion": "2.45"]]
+        }
+        if assigned {
+            payload["versionLockAssignment"] = [
+                "schemaId": "urn:brewmdm:protocol:version-lock-assignment:v1", "schemaVersion": 1,
+                "semantic": "advisory-desired-state", "requiredConsumerCapability": VersionLockProtocolV1.capability,
+                "effectiveRevision": 3, "manifestDigest": String(repeating: "a", count: 64), "snapshotId": "snapshot",
+                "issuedAt": "2026-08-03T06:00:00Z",
+            ] as [String: Any]
+        }
         payload["schemaRevision"] = "brewmdm.effective-policy/v\(version)"
         if version == 12 {
             payload["tapTrust"] = []
@@ -62,6 +74,23 @@ private struct PreviewAuthority {
         fields["payload"] = payload
         fields["schemaId"] = "urn:brewmdm:protocol:effective-policy:v\(version)"
         fields["protocolVersion"] = version
+        let capabilities: Set<String> = [VersionLockProtocolV1.capability, versionCeilingsEnforcementCapabilityV1]
+        if version == 3 {
+            var value = try JSONDecoder().decode(EffectivePolicyEnvelopeV3.self, from: JSONSerialization.data(withJSONObject: fields))
+            let bytes = try VersionLockProtocolV1.canonicalEffectivePolicyPayloadV3(value.payload)
+            value.canonicalPayloadLength = UInt64(bytes.count)
+            value.canonicalPayloadSha256 = EffectivePolicyProtocolV2.encodeCanonicalBase64URL(Data(SHA256.hash(data: bytes)))
+            value.signatures[0].signature = try sign(VersionLockProtocolV1.buildEffectivePolicySignedBytesV3(value, capabilities: capabilities))
+            return try JSONEncoder().encode(value)
+        }
+        if version == 4 {
+            var value = try JSONDecoder().decode(EffectivePolicyEnvelopeV4.self, from: JSONSerialization.data(withJSONObject: fields))
+            let bytes = try EffectivePolicyProtocolV4.canonicalEffectivePolicyPayloadV4(value.payload)
+            value.canonicalPayloadLength = UInt64(bytes.count)
+            value.canonicalPayloadSha256 = EffectivePolicyProtocolV2.encodeCanonicalBase64URL(Data(SHA256.hash(data: bytes)))
+            value.signatures[0].signature = try sign(EffectivePolicyProtocolV4.buildEffectivePolicySignedBytesV4(value, capabilities: capabilities))
+            return try JSONEncoder().encode(value)
+        }
         fields["signatures"] = []
         let raw = try JSONSerialization.data(withJSONObject: fields)
         if version == 11 {
@@ -131,7 +160,62 @@ struct SignedPolicyPreviewTests {
         }
     }
 
-    @Test("The three reader formats retain package kinds and applicable ceilings", arguments: [2, 11, 12])
+    @Test("Operation terms and identity come from the same authenticated policy", arguments: [2, 3, 4])
+    func operationTerms(version: Int) throws {
+        let device = try binding()
+        let authority = PreviewAuthority(device: device)
+        let context = PolicyTrustBootstrapContextV2(
+            instanceId: device.instanceId, deviceId: device.deviceId, activeDeviceKeyFingerprint: device.deviceKeyFingerprint,
+            deviceAuthorityVersion: device.deviceAuthorityVersion, canonicalOrigin: device.origin, expectedPolicyKeyEpoch: 1)
+        let pinned = try EffectivePolicyProtocolV2.verifyBootstrap(EffectivePolicyProtocolV2.decodeBootstrap(from: authority.bootstrap()), context: context)
+        let bytes = try authority.policy(version: version, indirect: true, assigned: version != 2)
+        let policy = try VerifiedOperationPolicy.authenticate(bytes, pinned: pinned, now: referenceTime)
+        #expect(policy.protocolVersion == UInt64(version))
+        #expect(policy.baselineRevision == 1)
+        #expect(policy.issuedAt == referenceTime)
+        #expect(policy.signingKeyEpoch == 1)
+        #expect(policy.payload.formulae.required == ["homebrew/core/git"])
+        #expect(policy.payload.forbiddenPackages == [.init(kind: .cask, identity: "homebrew/cask/other")])
+        #expect(policy.upgradeSafety?.quietHours?.startMinute == 60)
+        #expect(policy.versionCeilings?.first?.maximumVersion == (version == 4 ? "2.45" : nil))
+        #expect(policy.versionLockAssignment?.snapshotId == (version == 2 ? nil : "snapshot"))
+        #expect(policy.versionLockAssignment?.manifestDigest == (version == 2 ? nil : String(repeating: "a", count: 64)))
+
+        let capabilities: Set<String> = [VersionLockProtocolV1.capability, versionCeilingsEnforcementCapabilityV1]
+        let signed: Data
+        switch version {
+        case 2:
+            signed = try EffectivePolicyProtocolV2.buildSignedBytes(EffectivePolicyProtocolV2.decodeEffectivePolicyEnvelope(from: bytes))
+        case 3:
+            let envelope = try VersionLockProtocolV1.decodeEffectivePolicyV3(bytes, capabilities: capabilities)
+            signed = try VersionLockProtocolV1.buildEffectivePolicySignedBytesV3(envelope, capabilities: capabilities)
+        default:
+            let envelope = try EffectivePolicyProtocolV4.decodeEffectivePolicyV4(bytes, capabilities: capabilities)
+            signed = try EffectivePolicyProtocolV4.buildEffectivePolicySignedBytesV4(envelope, capabilities: capabilities)
+        }
+        var wire = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let signatures = try JSONSerialization.data(withJSONObject: #require(wire["signatures"]), options: [.sortedKeys, .withoutEscapingSlashes])
+        let expected = EffectivePolicyProtocolV2.encodeCanonicalBase64URL(Data(SHA256.hash(data: signed + signatures)))
+        #expect(policy.identity == PolicyIdentityV1(effectiveRevision: 3, authenticatedEnvelopeDigest: expected))
+
+        var wrongTrust = pinned
+        wrongTrust.policyRootFingerprint = device.deviceKeyFingerprint
+        #expect(throws: EffectivePolicyProtocolError.invalidTrust) {
+            _ = try VerifiedOperationPolicy.authenticate(bytes, pinned: wrongTrust, now: referenceTime)
+        }
+        #expect(throws: EffectivePolicyProtocolError.invalidTrust) {
+            _ = try VerifiedOperationPolicy.authenticate(bytes, pinned: pinned, now: referenceTime - 1)
+        }
+        wire["protocolVersion"] = 99
+        let newer = try JSONSerialization.data(withJSONObject: wire)
+        for unsupported in [newer, try authority.policy(version: 11), try authority.policy(version: 12)] {
+            #expect(throws: EffectivePolicyProtocolError.invalidEnvelope) {
+                _ = try VerifiedOperationPolicy.authenticate(unsupported, pinned: pinned, now: referenceTime)
+            }
+        }
+    }
+
+    @Test("The supported reader formats retain package kinds and applicable ceilings", arguments: [2, 3, 4, 11, 12])
     func normalisesTerms(version: Int) throws {
         let device = try binding()
         let authority = PreviewAuthority(device: device)
@@ -158,10 +242,10 @@ struct SignedPolicyPreviewTests {
             quietHours: .init(startMinute: 60, endMinute: 120, timeZone: "Europe/London"), packages: [])
         #expect(preview.upgradeSafety == safety)
         #expect(preview.forbiddenPackages == [.init(kind: .cask, identity: "homebrew/cask/other")])
-        #expect(preview.versionCeilings.map(\.maximumVersion) == (version == 2 ? [] : ["2.45"]))
+        #expect(preview.versionCeilings.map(\.maximumVersion) == (version < 4 ? [] : ["2.45"]))
     }
 
-    @Test("Rejects the wrong signer, enrolment, device or time, including for the oldest envelope", arguments: [2, 11, 12])
+    @Test("Rejects the wrong signer, enrolment, device or time, including for the oldest envelope", arguments: [2, 3, 4, 11, 12])
     func validatesInputs(version: Int) throws {
         let device = try binding()
         let authority = PreviewAuthority(device: device)

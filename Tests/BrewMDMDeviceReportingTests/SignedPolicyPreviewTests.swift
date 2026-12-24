@@ -36,7 +36,10 @@ private struct PreviewAuthority {
         let rules = EffectivePolicyRulesV2(admission: .open, allowed: [], required: ["homebrew/core/git"], prohibited: ["homebrew/core/tree"])
         let empty = EffectivePolicyRulesV2(admission: .open, allowed: [], required: cask ? ["homebrew/cask/app"] : [], prohibited: [])
         let terms = EffectivePolicyPayloadV2(
-            formulae: rules, casks: empty, forbiddenPackages: indirect ? [.init(kind: .cask, identity: "homebrew/cask/other")] : nil)
+            formulae: rules, casks: empty, forbiddenLicences: ["MIT"],
+            forbiddenPackages: indirect ? [.init(kind: .cask, identity: "homebrew/cask/other")] : nil,
+            allowedTaps: ["example/tools"],
+            upgradeSafety: .init(quietHours: .init(startMinute: 60, endMinute: 120, timeZone: "Europe/London"), packages: []))
         let data = try EffectivePolicyProtocolV2.canonicalPayloadBytes(terms)
         var envelope = EffectivePolicyEnvelopeV2(
             instanceId: device.instanceId, deviceId: target ?? device.deviceId, baselineRevision: 1, effectiveRevision: 3,
@@ -99,14 +102,28 @@ struct SignedPolicyPreviewTests {
     func normalisesTerms(version: Int) throws {
         let device = try binding()
         let authority = PreviewAuthority(device: device)
+        var inventory = try reportSnapshot()
+        inventory.content.installed.formulae = [
+            .init(
+                identity: .init(kind: .formula, tap: "homebrew/core", token: "wget"),
+                installed: [.init(version: "1.0", installedOnRequest: true)], linkedVersion: "1.0",
+                kegOnly: false, pinned: false, outdated: false)
+        ]
+        inventory.contentHash = try HomebrewInventoryConformance.contentHash(for: inventory.content)
         let preview = try SignedPolicyPreview(
             policy: authority.policy(version: version, cask: true, indirect: true), bootstrap: authority.bootstrap(),
-            device: device, inventory: reportSnapshot(), at: Date(timeIntervalSince1970: TimeInterval(referenceTime)), maximumAge: 7200)
+            device: device, inventory: inventory, at: Date(timeIntervalSince1970: TimeInterval(referenceTime)), maximumAge: 7200)
         #expect(preview.revision == 3)
         #expect(preview.issuedAt == referenceTime)
         #expect(preview.formulae.required == ["homebrew/core/git"])
         #expect(preview.formulae.prohibited == ["homebrew/core/tree"])
         #expect(preview.casks.required == ["homebrew/cask/app"])
+        #expect(preview.installedFormulae == ["homebrew/core/wget"])
+        #expect(preview.forbiddenLicences == ["MIT"])
+        #expect(preview.allowedTaps == ["example/tools"])
+        let safety = EffectivePolicyEnvelopeV2UpgradeSafety(
+            quietHours: .init(startMinute: 60, endMinute: 120, timeZone: "Europe/London"), packages: [])
+        #expect(preview.upgradeSafety == safety)
         #expect(preview.forbiddenPackages == [.init(kind: .cask, identity: "homebrew/cask/other")])
         #expect(preview.versionCeilings.map(\.maximumVersion) == (version == 2 ? [] : ["2.45"]))
     }

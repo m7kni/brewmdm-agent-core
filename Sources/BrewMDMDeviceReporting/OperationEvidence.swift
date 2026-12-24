@@ -58,8 +58,9 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
 
     public mutating func append(_ event: Event, at now: UInt64, currentPolicy: PolicyIdentityV1?) throws {
         if event.requiresCurrentPolicy, currentPolicy != offer.policyIdentity { throw Refusal.conflict }
-        let previous = steps.last?.at ?? offer.offeredAt
-        guard now >= previous, !event.requiresCurrentPolicy || now < offer.leaseExpiresAt else { throw Refusal.conflict }
+        // Journal steps, inventory and outgoing results use the device clock.
+        let previous = steps.last?.at ?? now
+        guard now >= previous else { throw Refusal.conflict }
         switch (phase, event) {
         case (nil, .received), (.startAccepted, .awaitingInventory): break
         case (.received, .preflightAccepted(let bytes, let preState)):
@@ -74,11 +75,12 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
             try checkInventory(preState, after: previous, at: now, preflight: true)
         case (.preflightAccepted, .startPending(let bytes)):
             let ack = try decodeOperationAcknowledgementReceiptV1(bytes)
-            try match(ack.operationId, ack.deliveryAttemptId, ack.offerDigest, ack.acceptedAt, previous...now)
+            guard ack.acceptedAt < offer.leaseExpiresAt else { throw Refusal.conflict }
+            try match(ack.operationId, ack.deliveryAttemptId, ack.offerDigest, ack.acceptedAt, serverTimes())
         case (.startPending, .startAccepted(let bytes)):
             let receipt = try decodeOperationStartReceiptV1(bytes)
             guard receipt.policyIdentity == offer.policyIdentity, receipt.acceptedAt < offer.leaseExpiresAt else { throw Refusal.conflict }
-            try match(receipt.operationId, receipt.deliveryAttemptId, receipt.offerDigest, receipt.acceptedAt, previous...now)
+            try match(receipt.operationId, receipt.deliveryAttemptId, receipt.offerDigest, receipt.acceptedAt, serverTimes())
         case (.awaitingInventory, .observed(let bytes)):
             try checkInventory(bytes, after: previous, at: now, preflight: false)
         case (_, .resultPending(let bytes)):
@@ -113,15 +115,31 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
             guard receipt.containmentReportDigest == result.containmentReportDigest,
                 receipt.outputManifestDigest == DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(digest)
             else { throw Refusal.conflict }
-            try match(receipt.operationId, receipt.deliveryAttemptId, receipt.offerDigest, receipt.acceptedAt, result.completedAt...UInt64.max)
+            try match(receipt.operationId, receipt.deliveryAttemptId, receipt.offerDigest, receipt.acceptedAt, serverTimes())
         } else {
             let failure = try decodeOperationFailureRequestV1(pending)
             let receipt = try decodeOperationFailureReceiptV1(bytes)
             guard receipt.journalDigest == failure.journalDigest, receipt.stage == failure.stage, receipt.failureReason == failure.failureReason else {
                 throw Refusal.conflict
             }
-            try match(receipt.operationId, receipt.deliveryAttemptId, receipt.offerDigest, receipt.acceptedAt, failure.failedAt...UInt64.max)
+            try match(receipt.operationId, receipt.deliveryAttemptId, receipt.offerDigest, receipt.acceptedAt, serverTimes())
         }
+    }
+
+    // Only server receipts advance the server clock. Derive the lower bound
+    // from the original bytes so reopening the journal uses the same evidence.
+    // Completion, unlike acknowledgement and start, may follow lease expiry.
+    private func serverTimes() throws -> ClosedRange<UInt64> {
+        for step in steps.reversed() {
+            switch step.event {
+            case .startAccepted(let bytes):
+                return try decodeOperationStartReceiptV1(bytes).acceptedAt...UInt64.max
+            case .startPending(let bytes):
+                return try decodeOperationAcknowledgementReceiptV1(bytes).acceptedAt...UInt64.max
+            default: continue
+            }
+        }
+        return offer.offeredAt...UInt64.max
     }
 
     private func match(_ operation: String, _ attempt: String, _ digest: String, _ at: UInt64, _ times: ClosedRange<UInt64>) throws {

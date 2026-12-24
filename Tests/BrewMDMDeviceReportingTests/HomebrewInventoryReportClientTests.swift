@@ -200,8 +200,8 @@ struct HomebrewInventoryReportClientTests {
         #expect(delays == [600, 600])
     }
 
-    @Test("a gateway failure retries the exact retained bytes with backoff", arguments: [502, 504])
-    func gatewayFailureRetriesInventory(_ status: Int) async throws {
+    @Test("a timeout or gateway failure retries the exact retained bytes with backoff", arguments: [408, 502, 504])
+    func transientStatusRetriesInventory(_ status: Int) async throws {
         let transport = ReportTestTransport(
             inventoryResults: [
                 .success(DeviceHTTPResponse(statusCode: status, retryAfter: nil, body: Data())),
@@ -226,8 +226,8 @@ struct HomebrewInventoryReportClientTests {
         #expect(await sleeps.values == [2.5])
     }
 
-    @Test("repeated gateway failures stop at the five attempt budget", arguments: [502, 504])
-    func gatewayFailureInventoryBudget(_ status: Int) async throws {
+    @Test("repeated timeouts or gateway failures stop at five uploads", arguments: [408, 502, 504])
+    func transientStatusInventoryBudget(_ status: Int) async throws {
         let transport = ReportTestTransport(
             inventoryResults: Array(
                 repeating: .success(DeviceHTTPResponse(statusCode: status, retryAfter: nil, body: Data())),

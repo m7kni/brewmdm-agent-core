@@ -115,6 +115,8 @@ struct OperationEvidenceTests {
         #expect(throws: (any Error).self) { try entry.checkCompletion(proof.resultReceipt.dropLast(2)) }
         #expect(throws: Refusal.conflict) { try entry.checkCompletion(other.resultReceipt) }
         try entry.checkCompletion(proof.resultReceipt)
+        // Recovery needs the plan and inventory from before the change, not only the last event.
+        #expect(entry.events == [.received, proof.preflight, proof.ack, proof.start, .awaitingInventory, proof.observed, proof.result])
     }
 
     @Test("A lease or policy change prevents start but still permits reporting a refusal")

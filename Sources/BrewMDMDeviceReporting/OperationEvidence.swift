@@ -34,6 +34,9 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
     public let offer: OperationOfferV1
     private var steps: [Step] = []
     public var phase: Event? { steps.last?.event }
+    /// Every recorded event, oldest first, with the original bytes. Recovery reads
+    /// the plan and the inventory from before the change here.
+    public var events: [Event] { steps.map(\.event) }
 
     public init(offer: OperationOfferV1) throws {
         guard offer.target.kind == .formula, verifyOperationOfferDigestV1(offer) else { throw Refusal.conflict }

@@ -25,7 +25,7 @@ public struct VerifiedOperationPolicy: Sendable {
     public static func authenticate(_ bytes: Data, pinned: PolicyPinnedTrustV2, now: UInt64) throws -> Self {
         guard bytes.count <= EffectivePolicyV2Generated.outerIngressBytes else { throw EffectivePolicyProtocolError.limitExceeded }
         struct Header: Decodable { let protocolVersion: UInt64 }
-        let capabilities: Set<String> = [VersionLockProtocolV1.capability, versionCeilingsEnforcementCapabilityV1]
+        let capabilities = Set(LinuxFormulaReaderV11.readerSet)
         // Dispatch only. Each codec validates the full original envelope.
         switch try JSONDecoder().decode(Header.self, from: bytes).protocolVersion {
         case 2:

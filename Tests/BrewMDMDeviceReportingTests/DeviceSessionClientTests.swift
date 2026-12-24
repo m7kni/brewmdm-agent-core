@@ -29,8 +29,7 @@ struct DeviceSessionClientTests {
                     #expect(decoded.readerCapabilities == expectedReaderCapabilities)
                 case .linuxFormulaOperations:
                     let decoded = try ReaderCandidateCodecV11.decode(body)
-                    #expect(decoded.readerCapabilities == LinuxFormulaReaderV11.readerSet)
-                    #expect(decoded.readerCapabilities.contains("linux-formula-operations-reader/v1"))
+                    #expect(decoded.readerCapabilities == formulaReaders)
                 }
                 return DeviceHTTPResponse(statusCode: 200, retryAfter: nil, body: challenge)
             },
@@ -115,7 +114,7 @@ struct DeviceSessionClientTests {
     }
 
     private var formulaCandidate: Data {
-        let capabilities = LinuxFormulaReaderV11.readerSet.joined(separator: #"",""#)
+        let capabilities = formulaReaders.joined(separator: #"",""#)
         let fixture =
             #"{"deviceId":"123e4567-e89b-42d3-a456-426614174002","keyId":"123e4567-e89b-42d3-a456-426614174003","#
             + #""readerCapabilities":["\#(capabilities)"],"schemaId":"urn:brewmdm:protocol:reader-capability-candidate:v11"}"#
@@ -627,6 +626,8 @@ struct ReaderRefusal: CustomTestStringConvertible, Sendable {
     let body: String
     var testDescription: String { String(statusCode) }
 }
+
+private let formulaReaders = ["linux-formula-operations-reader/v1", "upgrade-safety-reader/v1", "version-ceilings-enforcement/v1", "version-locking-visibility/v1"]
 
 private let expectedReaderCapabilities = [
     "local-homebrew-writes-reader/v1", "managed-scripts-reader/v3", "managed-tap-trust-reader/v3",

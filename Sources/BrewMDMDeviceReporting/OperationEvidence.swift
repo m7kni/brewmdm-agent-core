@@ -132,8 +132,7 @@ public struct OperationEvidence: Codable, Equatable, Sendable {
         let snapshot = try HomebrewInventoryConformance.decodeSnapshotV2(from: bytes)
         let clock = ISO8601DateFormatter()
         clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard snapshot.content.installed.casks.isEmpty, snapshot.content.outdated.casks.isEmpty,
-            let time = clock.date(from: snapshot.collectedAt)?.timeIntervalSince1970,
+        guard let time = clock.date(from: snapshot.collectedAt)?.timeIntervalSince1970,
             time < Double(now) + 1, time >= Double(previous) + (preflight ? 0 : 1)
         else { throw Refusal.conflict }
     }

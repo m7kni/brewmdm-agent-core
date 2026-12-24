@@ -26,6 +26,13 @@ private struct OperationProof {
             var value = try reportSnapshot()
             let clock = ISO8601DateFormatter()
             clock.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            // An installed cask has no part in a formula operation and must not stop it.
+            value.content.installed.casks = [
+                HomebrewInventoryCaskV1(
+                    identity: .init(kind: .cask, tap: "homebrew/cask", token: "example"), installedVersion: "1.0", pinned: false, pinnedVersion: nil,
+                    autoUpdates: nil, outdated: false)
+            ]
+            value.contentHash = try HomebrewInventoryConformance.contentHash(for: value.content)
             value.collectedAt = clock.string(from: Date(timeIntervalSince1970: Double(now) + Double(seconds)))
             return try encoded(value)
         }

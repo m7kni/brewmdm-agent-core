@@ -14,7 +14,7 @@ BrewMDM Agent Core is the shared, platform-neutral Swift library package for [Br
 
 ![Agent core and protocol dependencies. The brewmdm-protocol package is pinned by commit. BrewMDMBuild and BrewMDMInventoryCore both use it, and ship together in BrewMDMAgentCore as an immutable Git tag. BrewMDM agent products use both libraries, and keep a direct protocol pin that matches the revision in the core package.](docs/assets/diagrams/dependency-lockstep.svg)
 
-Tags are the release surface for this package (there are no GitHub Releases). Each consuming agent selects an immutable core tag and retains a matching direct `BrewMDMProtocol` revision pin so build identity and protocol schemas stay in lockstep. See [docs/dependency-pinning.md](docs/dependency-pinning.md) for the authoritative pinning contract.
+Tags are the release surface for this package; release-please creates them, with a matching GitHub release. Each consuming agent selects an immutable core tag and retains a matching direct `BrewMDMProtocol` revision pin so build identity and protocol schemas stay in lockstep. See [docs/dependency-pinning.md](docs/dependency-pinning.md) for the authoritative pinning contract.
 
 ## Products
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.43](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.42...v0.1.43) (2026-12-24)
+
+
+### Bug Fixes
+
+* **reporting:** order operation receipts by server time ([#223](https://github.com/m7kni/brewmdm-agent-core/issues/223)) ([5a3bfb5](https://github.com/m7kni/brewmdm-agent-core/commit/5a3bfb55255ba682668af28a3e8260be0c827bc6))
+
 ## [0.1.42](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.41...v0.1.42) (2026-12-24)
 
 

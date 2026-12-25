@@ -49,9 +49,14 @@ let package = Package(
             ]
         ),
         .target(
+            name: "BrewMDMJSONPreflight",
+            dependencies: []
+        ),
+        .target(
             name: "BrewMDMDeviceReporting",
             dependencies: [
                 "BrewMDMDeviceProof",
+                "BrewMDMJSONPreflight",
                 .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
                 .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             ]
@@ -61,6 +66,7 @@ let package = Package(
             dependencies: [
                 "BrewMDMBuild",
                 "BrewMDMDeviceProof",
+                "BrewMDMJSONPreflight",
                 .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
                 .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux])),
             ]
@@ -68,6 +74,7 @@ let package = Package(
         .target(
             name: "BrewMDMInventoryCore",
             dependencies: [
+                "BrewMDMJSONPreflight",
                 .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
             ]
         ),
@@ -106,6 +113,10 @@ let package = Package(
                 .product(name: "BrewMDMProtocol", package: "brewmdm-protocol"),
             ],
             exclude: ["Fixtures"]
+        ),
+        .testTarget(
+            name: "BrewMDMJSONPreflightTests",
+            dependencies: ["BrewMDMJSONPreflight"]
         ),
     ]
 )

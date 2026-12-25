@@ -57,6 +57,7 @@ test:
     Scripts/check-package-policy.test.sh
     Scripts/check-build-variant-consistency.test.sh
     Scripts/check-local-gates.test.sh
+    Scripts/classify-pr-paths.test.sh
 
 # Sweep the lines this branch adds for identifiers that must not be published.
 [group('check')]

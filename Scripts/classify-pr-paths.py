@@ -45,15 +45,24 @@ def prose_only(base: str, head: str) -> bool:
     )
 
 
-if __name__ == "__main__":
+def classify(base: str, head: str) -> bool:
     try:
-        skip_darwin = prose_only(os.getenv("BASE_SHA", ""), os.getenv("HEAD_SHA", ""))
+        return prose_only(base, head)
     except CLASSIFICATION_ERRORS:
-        skip_darwin = False
+        return False
 
-    if skip_darwin:
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            print("skip-darwin=true", file=output)
+
+def main() -> None:
+    docs_only = classify(os.getenv("BASE_SHA", ""), os.getenv("HEAD_SHA", ""))
+
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+        print(f"docs-only={'true' if docs_only else 'false'}", file=output)
+
+    if docs_only:
         print("The complete pull request diff changes only approved prose documents.")
     else:
-        print("The Darwin gate is required for this pull request.")
+        print("Darwin and Linux Swift gates are required for this pull request.")
+
+
+if __name__ == "__main__":
+    main()

@@ -70,7 +70,7 @@ jobs:
       policy: ${{ steps.policy.outcome }}
       swiftlint: ${{ steps.swiftlint.outcome }}
       swift-format: ${{ steps.swift-format.outcome }}
-      skip-darwin: ${{ steps.paths.outputs.skip-darwin }}
+      docs-only: ${{ steps.paths.outputs.docs-only }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,7 +126,7 @@ jobs:
           SWIFT_IMAGE: docker.io/library/swift:6.4.3-jammy@sha256:a76121ceda0315af40b7c15e71a8447248a318787b0d8b41b212a2812279542f
         run: just _ci-swift-format
 
-      - name: Classify pull request paths for Darwin
+      - name: Classify pull request paths for docs-only skipping
         id: paths
         if: github.event_name == 'pull_request'
         env:
@@ -134,7 +134,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          "${BREWMDM_POLICY_PYTHON:?}" -I Scripts/classify-darwin-paths.py
+          "${BREWMDM_POLICY_PYTHON:?}" -I Scripts/classify-pr-paths.py
 
       # Page kinds, links and headings in docs/, so a broken page fails before the hub builds it.
       - name: Check the docs
@@ -143,11 +143,15 @@ jobs:
 
   darwin:
     name: Darwin Swift gate (${{ matrix.variant }})
-    needs: policy
+    needs:
+      - actionlint
+      - policy
     if: >-
       ${{
-        !cancelled() && (github.event_name != 'pull_request' ||
-          needs.policy.result != 'success' || needs.policy.outputs.skip-darwin != 'true')
+        !cancelled() &&
+        needs.actionlint.result == 'success' &&
+        needs.policy.result == 'success' &&
+        (github.event_name != 'pull_request' || needs.policy.outputs.docs-only != 'true')
       }}
     runs-on: xcode-27
     timeout-minutes: 20
@@ -211,6 +215,16 @@ jobs:
 
   linux:
     name: Linux Swift gate (${{ matrix.variant }})
+    needs:
+      - actionlint
+      - policy
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.actionlint.result == 'success' &&
+        needs.policy.result == 'success' &&
+        (github.event_name != 'pull_request' || needs.policy.outputs.docs-only != 'true')
+      }}
     # The Swift image below exists for arm64 only, so this job takes the hosted Ubuntu arm64 image.
     # It is not a `container:` job: the workspace streams into the pinned image over stdin and the
     # gate runs there.
@@ -284,16 +298,22 @@ jobs:
           SWIFTLINT: ${{ needs.policy.outputs.swiftlint }}
           SWIFT_FORMAT: ${{ needs.policy.outputs.swift-format }}
           DARWIN_RESULT: ${{ needs.darwin.result }}
-          DARWIN_SKIP: ${{ github.event_name == 'pull_request' && needs.policy.outputs.skip-darwin == 'true' }}
           LINUX_RESULT: ${{ needs.linux.result }}
+          DOCS_ONLY_SKIP: ${{ github.event_name == 'pull_request' && needs.actionlint.result == 'success' && needs.policy.result == 'success' && needs.policy.outputs.docs-only == 'true' }}
         run: |
           test "$ACTIONLINT_RESULT" = success
           test "$POLICY_RESULT" = success
           test "$POLICY_CHECK" = success
           test "$SWIFTLINT" = success
           test "$SWIFT_FORMAT" = success
-          test "$LINUX_RESULT" = success
-          case "$DARWIN_RESULT:$DARWIN_SKIP" in
-            success:*|skipped:true) ;;
-            *) echo "Darwin gate did not pass ($DARWIN_RESULT)" >&2; exit 1 ;;
-          esac
+          for gate_name in darwin linux; do
+            if [ "$gate_name" = darwin ]; then
+              result="$DARWIN_RESULT"
+            else
+              result="$LINUX_RESULT"
+            fi
+            case "$result:$DOCS_ONLY_SKIP" in
+              success:*|skipped:true) ;;
+              *) echo "$gate_name gate did not pass ($result, docs-only=$DOCS_ONLY_SKIP)" >&2; exit 1 ;;
+            esac
+          done

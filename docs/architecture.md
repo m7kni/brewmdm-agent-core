@@ -168,9 +168,9 @@ retry delays. `BrewMDMEnrollmentCoreTests` covers the claim states, retries, ref
 It reads vectors from the pinned protocol checkout, or from `BREWMDM_PROTOCOL_ROOT`.
 `BrewMDMInventoryCoreTests` covers source validation, inventory projection
 and the protocol golden content hash. The hosted workflow checks both build
-variants on arm64 Linux and, when required, arm64 macOS. For pull requests
-changing only approved prose files, CI can omit the macOS matrix; the Linux
-matrix and policy checks still run. `ci-success` reports the combined result.
+variants on arm64 Linux and arm64 macOS. For pull requests changing only
+approved prose files, CI can omit both Swift matrices; workflow lint and
+package policy checks still run. `ci-success` reports the combined result.
 
 See [dependency pinning](dependency-pinning.md) before changing the protocol
 or core relationship.

@@ -56,8 +56,9 @@ Use uv `0.13.12` and Python `3.15` for tooling. Run `uv sync --locked`, then `ju
 Swift gate and the standalone checks do not need the Python tooling environment. The standalone
 hub privacy sweep keeps its own runtime and is not part of project lint or type checking.
 
-Keep Git calls in the Darwin classifier as argument lists that raise on failure. A failed Git
-command must not be mistaken for a prose-only diff and skip the Darwin gate. Do not edit the vended
+Keep Git calls in the pull request path classifier (`Scripts/classify-pr-paths.py`) as argument
+lists that raise on failure. A failed Git command must not be mistaken for a prose-only diff and
+skip the Darwin and Linux Swift gates. Do not edit the vended
 Ruff base. A waiver names the rule in a `noqa` or `ty: ignore` and gives a reason on the line. Never
 apply unsafe fixes wholesale. Do not narrow a catch just to satisfy `BLE001` or `S110`. Preserve the
 error behaviour and test the error path. See the [shared Python standard](https://github.com/rknightion/.github/blob/main/docs/python-standard.md).

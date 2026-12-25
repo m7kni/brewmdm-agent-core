@@ -1,4 +1,5 @@
 import BrewMDMDeviceProof
+import BrewMDMJSONPreflight
 import BrewMDMProtocol
 import CoreFoundation
 import Foundation
@@ -205,10 +206,7 @@ public struct HomebrewInventoryReportClient: Sendable {
 
     private static func decodeResult(_ data: Data) throws -> HomebrewInventoryReportResult {
         do {
-            guard data.count <= DeviceAuthenticationV2Limits.authenticationIngressBytes else {
-                throw HomebrewInventoryReportError.terminal
-            }
-            try JSONDuplicateKeyPreflight.validate(data)
+            try HomebrewInventoryReportJSONPreflight.validate(data)
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                 Set(object.keys) == ["status", "receipt"],
                 let statusValue = object["status"] as? String,
@@ -274,121 +272,17 @@ public struct HomebrewInventoryReportClient: Sendable {
     }
 }
 
-private struct JSONDuplicateKeyPreflight {
-    private let source: String
-    private var index: String.Index
-
-    private init(source: String) {
-        self.source = source
-        index = source.startIndex
-    }
-
+enum HomebrewInventoryReportJSONPreflight {
     static func validate(_ data: Data) throws {
-        guard let source = String(data: data, encoding: .utf8), !source.hasPrefix("\u{feff}") else {
+        do {
+            try StrictJSONPreflight.validate(
+                data,
+                maximumBytes: DeviceAuthenticationV2Limits.authenticationIngressBytes,
+                maximumNestingDepth: DeviceAuthenticationV2Limits.nestingDepth,
+                maximumNodes: DeviceAuthenticationV2Limits.aggregateJsonNodes
+            )
+        } catch {
             throw HomebrewInventoryReportError.terminal
         }
-        var parser = Self(source: source)
-        try parser.skipWhitespace()
-        try parser.parseValue()
-        try parser.skipWhitespace()
-        guard parser.index == source.endIndex else { throw HomebrewInventoryReportError.terminal }
-    }
-
-    private mutating func skipWhitespace() throws {
-        while index < source.endIndex, source[index].isWhitespace {
-            index = source.index(after: index)
-        }
-    }
-
-    private mutating func parseValue() throws {
-        guard index < source.endIndex else { throw HomebrewInventoryReportError.terminal }
-        switch source[index] {
-        case "{": try parseObject()
-        case "[": try parseArray()
-        case "\"": _ = try parseString()
-        default:
-            while index < source.endIndex,
-                !source[index].isWhitespace,
-                ![",", "]", "}"].contains(source[index])
-            {
-                index = source.index(after: index)
-            }
-        }
-    }
-
-    private mutating func parseObject() throws {
-        index = source.index(after: index)
-        try skipWhitespace()
-        var keys = Set<String>()
-        if index < source.endIndex, source[index] == "}" {
-            index = source.index(after: index)
-            return
-        }
-        while true {
-            let key = try parseString()
-            guard keys.insert(key).inserted else { throw HomebrewInventoryReportError.terminal }
-            try skipWhitespace()
-            guard index < source.endIndex, source[index] == ":" else {
-                throw HomebrewInventoryReportError.terminal
-            }
-            index = source.index(after: index)
-            try skipWhitespace()
-            try parseValue()
-            try skipWhitespace()
-            guard index < source.endIndex else { throw HomebrewInventoryReportError.terminal }
-            if source[index] == "}" {
-                index = source.index(after: index)
-                return
-            }
-            guard source[index] == "," else { throw HomebrewInventoryReportError.terminal }
-            index = source.index(after: index)
-            try skipWhitespace()
-        }
-    }
-
-    private mutating func parseArray() throws {
-        index = source.index(after: index)
-        try skipWhitespace()
-        if index < source.endIndex, source[index] == "]" {
-            index = source.index(after: index)
-            return
-        }
-        while true {
-            try parseValue()
-            try skipWhitespace()
-            guard index < source.endIndex else { throw HomebrewInventoryReportError.terminal }
-            if source[index] == "]" {
-                index = source.index(after: index)
-                return
-            }
-            guard source[index] == "," else { throw HomebrewInventoryReportError.terminal }
-            index = source.index(after: index)
-            try skipWhitespace()
-        }
-    }
-
-    private mutating func parseString() throws -> String {
-        guard index < source.endIndex, source[index] == "\"" else {
-            throw HomebrewInventoryReportError.terminal
-        }
-        let start = index
-        index = source.index(after: index)
-        var escaped = false
-        while index < source.endIndex {
-            let character = source[index]
-            index = source.index(after: index)
-            if escaped {
-                escaped = false
-            } else if character == "\\" {
-                escaped = true
-            } else if character == "\"" {
-                let literal = String(source[start..<index])
-                guard let decoded = try? JSONDecoder().decode(String.self, from: Data(literal.utf8)) else {
-                    throw HomebrewInventoryReportError.terminal
-                }
-                return decoded
-            }
-        }
-        throw HomebrewInventoryReportError.terminal
     }
 }

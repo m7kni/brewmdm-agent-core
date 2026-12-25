@@ -8,3 +8,4 @@ BrewMDMDeviceProof
 BrewMDMDeviceReporting
 BrewMDMEnrollmentCore
 BrewMDMInventoryCore
+BrewMDMJSONPreflight

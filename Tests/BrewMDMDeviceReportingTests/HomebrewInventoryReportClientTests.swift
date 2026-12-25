@@ -323,6 +323,91 @@ struct HomebrewInventoryReportClientTests {
         #expect(await transport.inventoryBodies.count == 2)
     }
 
+    @Test("inventory response preflight enforces protocol ingress, depth, and node limits")
+    func responsePreflightEnforcesProtocolLimits() throws {
+        let depthAtLimit =
+            String(repeating: #"{"a":"#, count: DeviceAuthenticationV2Limits.nestingDepth)
+            + "0"
+            + String(repeating: "}", count: DeviceAuthenticationV2Limits.nestingDepth)
+        let depthOverLimit =
+            String(repeating: #"{"a":"#, count: DeviceAuthenticationV2Limits.nestingDepth + 1)
+            + "0"
+            + String(repeating: "}", count: DeviceAuthenticationV2Limits.nestingDepth + 1)
+        let arrayDepthAtLimit =
+            String(repeating: "[", count: DeviceAuthenticationV2Limits.nestingDepth)
+            + "0"
+            + String(repeating: "]", count: DeviceAuthenticationV2Limits.nestingDepth)
+        let arrayDepthOverLimit =
+            String(repeating: "[", count: DeviceAuthenticationV2Limits.nestingDepth + 1)
+            + "0"
+            + String(repeating: "]", count: DeviceAuthenticationV2Limits.nestingDepth + 1)
+        let nodesAtLimit =
+            "["
+            + Array(repeating: "0", count: DeviceAuthenticationV2Limits.aggregateJsonNodes - 1)
+            .joined(separator: ",")
+            + "]"
+        let nodesOverLimit =
+            "["
+            + Array(repeating: "0", count: DeviceAuthenticationV2Limits.aggregateJsonNodes)
+            .joined(separator: ",")
+            + "]"
+
+        try HomebrewInventoryReportJSONPreflight.validate(Data(depthAtLimit.utf8))
+        try HomebrewInventoryReportJSONPreflight.validate(Data(arrayDepthAtLimit.utf8))
+        try HomebrewInventoryReportJSONPreflight.validate(Data(nodesAtLimit.utf8))
+
+        for overLimit in [depthOverLimit, arrayDepthOverLimit, nodesOverLimit] {
+            #expect(throws: HomebrewInventoryReportError.terminal) {
+                try HomebrewInventoryReportJSONPreflight.validate(Data(overLimit.utf8))
+            }
+        }
+    }
+
+    @Test("inventory upload rejects oversized, over-nested, over-node, BOM, and escaped duplicate responses")
+    func rejectsPreflightViolationsThroughClient() async throws {
+        let baseReceipt = try committedResponse()
+        let padding = DeviceAuthenticationV2Limits.authenticationIngressBytes - baseReceipt.count
+        #expect(padding > 0)
+        var atIngressLimit = baseReceipt
+        atIngressLimit.append(Data(repeating: 0x20, count: padding))
+        #expect(atIngressLimit.count == DeviceAuthenticationV2Limits.authenticationIngressBytes)
+
+        let accepted = try await clientWithReceipt(atIngressLimit).report()
+        #expect(accepted.status == .committed)
+
+        var overIngressLimit = atIngressLimit
+        overIngressLimit.append(0x20)
+
+        var bomResponse = Data([0xEF, 0xBB, 0xBF])
+        bomResponse.append(baseReceipt)
+
+        let escapedDuplicate = Data(
+            // swiftlint:disable:next line_length - exact wire bytes
+            #"{"status":"committed","stat\u0075s":"replayed","receipt":{"id":"123e4567-e89b-42d3-a456-426614174001","collectedAt":"2026-08-03T08:00:00.000Z","acceptedAt":"2026-08-03T08:00:01.000Z","becameCurrent":true}}"#
+                .utf8
+        )
+        let depthOverLimit = Data(
+            (String(repeating: #"{"a":"#, count: DeviceAuthenticationV2Limits.nestingDepth + 1)
+                + "0"
+                + String(repeating: "}", count: DeviceAuthenticationV2Limits.nestingDepth + 1))
+                .utf8
+        )
+        let nodesOverLimit = Data(
+            ("["
+                + Array(repeating: "0", count: DeviceAuthenticationV2Limits.aggregateJsonNodes)
+                .joined(separator: ",")
+                + "]")
+                .utf8
+        )
+
+        for body in [overIngressLimit, bomResponse, escapedDuplicate, depthOverLimit, nodesOverLimit] {
+            let client = clientWithReceipt(body)
+            await #expect(throws: HomebrewInventoryReportError.terminal) {
+                _ = try await client.report()
+            }
+        }
+    }
+
 }
 
 private actor ReportTestCollection {

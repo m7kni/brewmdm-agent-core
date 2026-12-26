@@ -23,46 +23,11 @@ public struct DeviceIdentityProofBuilder: Sendable {
             throw DeviceIdentityError.invalidProof
         }
 
-        let publicKey: String
-        do {
-            let bytes = try await signingKey.publicKeyX963()
-            publicKey = DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(bytes)
-            _ = try DeviceAuthenticationProtocolV2.validateP256PublicKey(publicKey)
-        } catch {
-            throw DeviceIdentityError.publicKeyUnavailable
-        }
-
-        let rawSignature: Data
-        do {
-            rawSignature = try await signingKey.sign(
-                signedBytes,
-                purpose: .deviceAuthenticationV2
-            )
-        } catch {
-            throw DeviceIdentityError.signingFailed
-        }
-        let signature: String
-        do {
-            signature = try DeviceAuthenticationProtocolV2.normalizeP1363Signature(
-                DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(rawSignature)
-            )
-        } catch {
-            throw DeviceIdentityError.invalidSignature
-        }
-        do {
-            guard
-                try DeviceAuthenticationProtocolV2.verifySignature(
-                    publicKey: publicKey,
-                    signature: signature,
-                    envelope: envelope
-                )
-            else {
-                throw DeviceIdentityError.invalidSignature
-            }
-        } catch {
-            throw DeviceIdentityError.invalidSignature
-        }
-        return DeviceIdentityProof(publicKey: publicKey, signature: signature)
+        let proof = try await unverifiedProof(signedBytes, purpose: .deviceAuthenticationV2)
+        let isValid = try? DeviceAuthenticationProtocolV2.verifySignature(
+            publicKey: proof.publicKey, signature: proof.signature, envelope: envelope)
+        guard isValid == true else { throw DeviceIdentityError.invalidSignature }
+        return proof
     }
 
     public func makeProof(
@@ -75,46 +40,11 @@ public struct DeviceIdentityProofBuilder: Sendable {
             throw DeviceIdentityError.invalidProof
         }
 
-        let publicKey: String
-        do {
-            let bytes = try await signingKey.publicKeyX963()
-            publicKey = DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(bytes)
-            _ = try DeviceAuthenticationProtocolV2.validateP256PublicKey(publicKey)
-        } catch {
-            throw DeviceIdentityError.publicKeyUnavailable
-        }
-
-        let rawSignature: Data
-        do {
-            rawSignature = try await signingKey.sign(
-                signedBytes,
-                purpose: .deviceLifecycleV1
-            )
-        } catch {
-            throw DeviceIdentityError.signingFailed
-        }
-        let signature: String
-        do {
-            signature = try DeviceAuthenticationProtocolV2.normalizeP1363Signature(
-                DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(rawSignature)
-            )
-        } catch {
-            throw DeviceIdentityError.invalidSignature
-        }
-        do {
-            guard
-                try DeviceLifecycleProtocolV1.verifySignature(
-                    publicKey: publicKey,
-                    signature: signature,
-                    envelope: envelope
-                )
-            else {
-                throw DeviceIdentityError.invalidSignature
-            }
-        } catch {
-            throw DeviceIdentityError.invalidSignature
-        }
-        return DeviceIdentityProof(publicKey: publicKey, signature: signature)
+        let proof = try await unverifiedProof(signedBytes, purpose: .deviceLifecycleV1)
+        let isValid = try? DeviceLifecycleProtocolV1.verifySignature(
+            publicKey: proof.publicKey, signature: proof.signature, envelope: envelope)
+        guard isValid == true else { throw DeviceIdentityError.invalidSignature }
+        return proof
     }
 
     public func makeProof(
@@ -127,42 +57,11 @@ public struct DeviceIdentityProofBuilder: Sendable {
             throw DeviceIdentityError.invalidProof
         }
 
-        let publicKey: String
-        do {
-            let bytes = try await signingKey.publicKeyX963()
-            publicKey = DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(bytes)
-            _ = try DeviceAuthenticationProtocolV2.validateP256PublicKey(publicKey)
-        } catch {
-            throw DeviceIdentityError.publicKeyUnavailable
-        }
-
-        let rawSignature: Data
-        do {
-            rawSignature = try await signingKey.sign(
-                signedBytes,
-                purpose: .deviceEnrollmentCommitmentV1
-            )
-        } catch {
-            throw DeviceIdentityError.signingFailed
-        }
-        let signature: String
-        do {
-            signature = try DeviceAuthenticationProtocolV2.normalizeP1363Signature(
-                DeviceAuthenticationProtocolV2.encodeCanonicalBase64URL(rawSignature)
-            )
-            guard
-                try DeviceEnrollmentCommitmentProtocolV1.verifySignature(
-                    publicKey: publicKey,
-                    signature: signature,
-                    envelope: envelope
-                )
-            else {
-                throw DeviceIdentityError.invalidSignature
-            }
-        } catch {
-            throw DeviceIdentityError.invalidSignature
-        }
-        return DeviceIdentityProof(publicKey: publicKey, signature: signature)
+        let proof = try await unverifiedProof(signedBytes, purpose: .deviceEnrollmentCommitmentV1)
+        let isValid = try? DeviceEnrollmentCommitmentProtocolV1.verifySignature(
+            publicKey: proof.publicKey, signature: proof.signature, envelope: envelope)
+        guard isValid == true else { throw DeviceIdentityError.invalidSignature }
+        return proof
     }
 
     public func makeProof(

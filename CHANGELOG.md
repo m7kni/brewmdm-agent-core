@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.47](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.46...v0.1.47) (2026-12-27)
+
+
+### Features
+
+* read version locks for a selected platform ([#258](https://github.com/m7kni/brewmdm-agent-core/issues/258)) ([ff145a4](https://github.com/m7kni/brewmdm-agent-core/commit/ff145a45df07cfd9eb3287c926d7135a31075020))
+
 ## [0.1.46](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.45...v0.1.46) (2026-12-27)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.45](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.44...v0.1.45) (2026-12-27)
+
+
+### Bug Fixes
+
+* **policy:** support read-only inventory policy selection ([#250](https://github.com/m7kni/brewmdm-agent-core/issues/250)) ([b90c00c](https://github.com/m7kni/brewmdm-agent-core/commit/b90c00cccd4698f3a709996ed3782582f57cbaa5))
+
 ## [0.1.44](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.43...v0.1.44) (2026-12-24)
 
 

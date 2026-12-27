@@ -113,6 +113,26 @@ struct DeviceSessionClientTests {
         #expect(decoded.readerCapabilities == expectedReaderCapabilities)
     }
 
+    private var reportingCandidate: Data {
+        Data(#"{"deviceId":"\#(trustedDeviceId)","keyId":"\#(trustedKeyId)"}"#.utf8)
+    }
+
+    @Test("inventory reporting never offers executable capabilities or falls back to scripts")
+    func reportingRefusal() async throws {
+        let sent = SentChallengeBodies()
+        let transport = SessionTestTransport(
+            challenge: { body in
+                sent.record(body)
+                return DeviceHTTPResponse(statusCode: 400, retryAfter: nil, body: Data())
+            },
+            session: { _, _ in throw AgentHTTPTransportError.invalidRequest })
+        await #expect(throws: DeviceSessionAcquisitionError.terminal) {
+            _ = try await makeClient(transport: transport, reader: .automatic).acquireSession()
+        }
+        #expect(sent.bodies == [reportingCandidate], "expected only the capability-free reporting candidate")
+        #expect(transport.requestCounts() == [1, 0])
+    }
+
     private var formulaCandidate: Data {
         let capabilities = formulaReaders.joined(separator: #"",""#)
         let fixture =

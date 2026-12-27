@@ -169,6 +169,25 @@ Both use `DeviceHTTPTransport`, which has three routes: challenge, session and i
 supplies the HTTP client. A client with more routes can implement this interface directly or through a small
 adapter. It must throw `AgentHTTPTransportError`. Of those errors, only `transportFailed` leads to another try.
 
+## Version-lock preview
+
+Use `VersionLockPreview(manifest:platform:assignment:)` in `BrewMDMDeviceReporting` to
+inspect a version-lock visibility manifest for one platform. Pass the manifest bytes, a
+`VersionLockPlatformV1` and the assignment from authenticated policy. The preview decodes
+the manifest, computes its digest and checks that both the digest and snapshot ID match the
+assignment. Pass `nil` for the assignment only when inspecting a standalone manifest offline.
+The preview does not authenticate the assignment or grant permission to install anything.
+
+The result exposes `snapshotID`, `digest` and an `entries` array. Each entry contains the
+formula `identity`, `version`, `revision`, `dependencies` and optional `unavailableReason`.
+Dependencies and availability come from the selected platform's details. For macOS formulae
+without platform details, dependencies come from the formula and the unavailable reason is `nil`.
+
+The initialiser throws `VersionLockPreview.Refusal.assignmentMismatch` if the assignment does
+not match the manifest. It throws `VersionLockPreview.Refusal.missingPlatform` if the manifest
+does not list the platform or a formula lacks details for it, except for the macOS fallback above.
+Manifest decoding and digest errors also propagate to the caller.
+
 ## Boundary for product code
 
 The core does not perform installation, signing, packaging, notarisation,

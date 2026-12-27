@@ -12,7 +12,7 @@ products listed below and no executable.
 | --- | --- | --- |
 | `BrewMDMBuild` | `BrewMDMBuild` | Selects the test or production build variant, exposes the compiled protocol revision, and provides the command-path shim asset constants used by the product boundary. |
 | `BrewMDMDeviceProof` | `BrewMDMDeviceProof` | Builds and checks device identity proofs with a signer the product supplies, and holds claim secrets and session credentials in memory. |
-| `BrewMDMDeviceReporting` | `BrewMDMDeviceReporting` | Opens a device session and uploads the Homebrew inventory, with bounded retries, over a transport the product supplies. |
+| `BrewMDMDeviceReporting` | `BrewMDMDeviceReporting` | Opens a device session and uploads the Homebrew inventory, with bounded retries, over a transport the product supplies. It also provides an advisory [version-lock preview](architecture.md#version-lock-preview). |
 | `BrewMDMEnrollmentCore` | `BrewMDMEnrollmentCore` | Runs the enrolment claim, proof and completion steps over a transport and a platform check the product supplies. |
 | `BrewMDMInventoryCore` | `BrewMDMInventoryCore` | Validates captured source bytes and projects Homebrew inventory, catalogue metadata, licence metadata, outdated records, and version output into protocol models. |
 

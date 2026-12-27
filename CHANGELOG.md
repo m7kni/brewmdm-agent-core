@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.46](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.45...v0.1.46) (2026-12-27)
+
+
+### Bug Fixes
+
+* **protocol:** adopt the 4.2.1 inventory validators ([#254](https://github.com/m7kni/brewmdm-agent-core/issues/254)) ([e9efa0c](https://github.com/m7kni/brewmdm-agent-core/commit/e9efa0c5b6f601135b2fdc6fd5fc0ce765f1e3b3))
+
 ## [0.1.45](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.44...v0.1.45) (2026-12-27)
 
 

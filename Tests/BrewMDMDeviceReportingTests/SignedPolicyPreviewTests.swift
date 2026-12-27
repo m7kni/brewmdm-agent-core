@@ -268,8 +268,8 @@ struct SignedPolicyPreviewTests {
         let now = Date(timeIntervalSince1970: TimeInterval(referenceTime))
         func scope(_ policy: Data, snapshot: HomebrewInventorySnapshotV2? = nil) throws -> SignedPolicyPreview {
             try SignedPolicyPreview(
-                policy: policy, bootstrap: bootstrap, device: device, inventory: snapshot ?? inventory,
-                at: now, maximumAge: 7200)
+                reportingPolicy: policy, bootstrap: bootstrap, device: device, inventory: snapshot ?? inventory,
+                at: now, maximumInventoryAge: 7200)
         }
         let issued = referenceTime - 86_400
         let old = try authority.policy(version: version, issued: issued)

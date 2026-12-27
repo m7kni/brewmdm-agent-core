@@ -14,10 +14,18 @@ import Crypto
 
 @Suite("Device session client")
 struct DeviceSessionClientTests {
-    @Test("one cycle binds the exact candidate challenge proof receipt and issued session", arguments: [DeviceSessionClient.Reader.automatic, .linuxFormulaOperations])
+    @Test(
+        "one cycle binds the exact candidate challenge proof receipt and issued session",
+        arguments: [DeviceSessionClient.Reader.automatic, .inventoryReporting, .linuxFormulaOperations]
+    )
     func acquiresBoundIssuedSession(reader: DeviceSessionClient.Reader) async throws {
         let signingKey = SessionTestSigningKey()
-        let candidate = reader == .automatic ? exactCandidateBytes() : formulaCandidate
+        let candidate =
+            switch reader {
+            case .automatic: exactCandidateBytes()
+            case .inventoryReporting: reportingCandidate
+            case .linuxFormulaOperations: formulaCandidate
+            }
         let challenge = try challengeResponse(bodyDigest: digest(candidate))
         let credentialBytes = Data(32...63)
         let transport = SessionTestTransport(
@@ -27,6 +35,9 @@ struct DeviceSessionClientTests {
                 case .automatic:
                     let decoded = try ReaderCandidateCodecV10.decode(body)
                     #expect(decoded.readerCapabilities == expectedReaderCapabilities)
+                case .inventoryReporting:
+                    let decoded = try ReaderCapabilitiesProtocolV1.decode(body)
+                    #expect(decoded.readerCapabilities == nil)
                 case .linuxFormulaOperations:
                     let decoded = try ReaderCandidateCodecV11.decode(body)
                     #expect(decoded.readerCapabilities == formulaReaders)
@@ -127,7 +138,7 @@ struct DeviceSessionClientTests {
             },
             session: { _, _ in throw AgentHTTPTransportError.invalidRequest })
         await #expect(throws: DeviceSessionAcquisitionError.terminal) {
-            _ = try await makeClient(transport: transport, reader: .automatic).acquireSession()
+            _ = try await makeClient(transport: transport, reader: .inventoryReporting).acquireSession()
         }
         #expect(sent.bodies == [reportingCandidate], "expected only the capability-free reporting candidate")
         #expect(transport.requestCounts() == [1, 0])

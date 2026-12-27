@@ -81,6 +81,8 @@ public struct DeviceSessionClient: DeviceSessionAcquiring, Sendable {
     public enum Reader: Sendable {
         /// Offer the tap trust reader and negotiate the script reader on older servers.
         case automatic
+        /// Request ordinary policy for inventory only, without claiming any enforcement capabilities.
+        case inventoryReporting
         /// Require the formula operations reader. The caller decides how to handle refusal.
         case linuxFormulaOperations
     }
@@ -131,6 +133,10 @@ public struct DeviceSessionClient: DeviceSessionAcquiring, Sendable {
             case .automatic:
                 candidateBytes = try ReaderCandidateCodecV10.encode(
                     ReaderCapabilityCandidateV10(deviceId: deviceId, keyId: keyId)
+                )
+            case .inventoryReporting:
+                candidateBytes = try ReaderCapabilitiesProtocolV1.encode(
+                    ReaderCapabilityCandidateV1(deviceId: deviceId, keyId: keyId)
                 )
             case .linuxFormulaOperations:
                 candidateBytes = try ReaderCandidateCodecV11.encode(

@@ -33,6 +33,26 @@ public struct SignedPolicyPreview: Sendable {
         policy: Data, bootstrap: Data, device: DeviceEnrollmentBindingV5, inventory: HomebrewInventorySnapshotV2,
         at now: Date, maximumAge: TimeInterval
     ) throws(Refusal) {
+        try self.init(
+            policy: policy, bootstrap: bootstrap, device: device, inventory: inventory,
+            at: now, maximumAge: maximumAge, maximumPolicyAge: maximumAge)
+    }
+
+    /// Only for scoping catalogue details in an inventory report. The server may reuse
+    /// unchanged signed terms indefinitely. The caller must still enforce its revision floor.
+    public init(
+        reportingPolicy policy: Data, bootstrap: Data, device: DeviceEnrollmentBindingV5, inventory: HomebrewInventorySnapshotV2,
+        at now: Date, maximumInventoryAge: TimeInterval
+    ) throws(Refusal) {
+        try self.init(
+            policy: policy, bootstrap: bootstrap, device: device, inventory: inventory,
+            at: now, maximumAge: maximumInventoryAge, maximumPolicyAge: nil)
+    }
+
+    private init(
+        policy: Data, bootstrap: Data, device: DeviceEnrollmentBindingV5, inventory: HomebrewInventorySnapshotV2,
+        at now: Date, maximumAge: TimeInterval, maximumPolicyAge: TimeInterval?
+    ) throws(Refusal) {
         guard let epoch = device.expectedPolicyKeyEpoch, epoch > 0 else { throw .missingKeyEpoch }
         let context = PolicyTrustBootstrapContextV2(
             instanceId: device.instanceId, deviceId: device.deviceId, activeDeviceKeyFingerprint: device.deviceKeyFingerprint,
@@ -49,7 +69,9 @@ public struct SignedPolicyPreview: Sendable {
         let seconds = now.timeIntervalSince1970
         guard (0...Double(EffectivePolicyV2Generated.maximumSafeInteger)).contains(seconds) else { throw .policyTime }
         let signed = try Self.authenticate(policy, pinned: pinned, now: UInt64(seconds))
-        guard (0...maximumAge).contains(seconds - Double(signed.issued)) else { throw .policyTime }
+        let policyAge = seconds - Double(signed.issued)
+        guard policyAge >= 0 else { throw .policyTime }
+        if let maximumPolicyAge, policyAge > maximumPolicyAge { throw .policyTime }
         revision = signed.revision
         issuedAt = signed.issued
         formulae = signed.payload.formulae

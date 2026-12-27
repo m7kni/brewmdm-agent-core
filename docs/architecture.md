@@ -143,6 +143,21 @@ credential. `HomebrewInventoryReportClient` collects one snapshot, uploads it wi
 credential and checks the receipt. It sends the same bytes on every retry, stops after five
 uploads, and opens a new session once if the server refuses the credential.
 
+Choose `reader: .inventoryReporting` when a session needs ordinary policy only for inventory
+reporting. It sends a candidate without reader capabilities and does not fall back to the
+script reader if the server refuses it. The default, `.automatic`, offers the tap trust reader
+and can fall back to the script reader. `.linuxFormulaOperations` requests the formula operations
+reader and leaves refusal handling to the caller.
+
+Use `SignedPolicyPreview(reportingPolicy:bootstrap:device:inventory:at:maximumInventoryAge:)`
+only to scope catalogue details in an inventory report. It verifies the independently provisioned
+bootstrap and signed policy, rejects future policy issue times and requires an inventory no older
+than `maximumInventoryAge`. It does not impose a maximum age on the signed policy, so unchanged
+terms can be reused. You must still enforce your policy revision floor. This preview cannot
+authorise a write or establish that a revision is current. The
+`SignedPolicyPreview(policy:bootstrap:device:inventory:at:maximumAge:)` initializer applies
+`maximumAge` to both the inventory and the signed policy.
+
 For an HTTP 200 inventory response, the client checks the complete JSON document before decoding
 the receipt. The response must be UTF-8 JSON without a byte order mark or duplicate object names.
 Its byte count, nesting depth and node count must fit the protocol's

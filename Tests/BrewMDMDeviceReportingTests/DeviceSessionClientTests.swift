@@ -14,10 +14,18 @@ import Crypto
 
 @Suite("Device session client")
 struct DeviceSessionClientTests {
-    @Test("one cycle binds the exact candidate challenge proof receipt and issued session", arguments: [DeviceSessionClient.Reader.automatic, .linuxFormulaOperations])
+    @Test(
+        "one cycle binds the exact candidate challenge proof receipt and issued session",
+        arguments: [DeviceSessionClient.Reader.automatic, .inventoryReporting, .linuxFormulaOperations]
+    )
     func acquiresBoundIssuedSession(reader: DeviceSessionClient.Reader) async throws {
         let signingKey = SessionTestSigningKey()
-        let candidate = reader == .automatic ? exactCandidateBytes() : formulaCandidate
+        let candidate =
+            switch reader {
+            case .automatic: exactCandidateBytes()
+            case .inventoryReporting: reportingCandidate
+            case .linuxFormulaOperations: formulaCandidate
+            }
         let challenge = try challengeResponse(bodyDigest: digest(candidate))
         let credentialBytes = Data(32...63)
         let transport = SessionTestTransport(
@@ -27,6 +35,9 @@ struct DeviceSessionClientTests {
                 case .automatic:
                     let decoded = try ReaderCandidateCodecV10.decode(body)
                     #expect(decoded.readerCapabilities == expectedReaderCapabilities)
+                case .inventoryReporting:
+                    let decoded = try ReaderCapabilitiesProtocolV1.decode(body)
+                    #expect(decoded.readerCapabilities == nil)
                 case .linuxFormulaOperations:
                     let decoded = try ReaderCandidateCodecV11.decode(body)
                     #expect(decoded.readerCapabilities == formulaReaders)
@@ -111,6 +122,26 @@ struct DeviceSessionClientTests {
         #expect(object["schemaId"] as? String == "urn:brewmdm:protocol:reader-capability-candidate:v10", "missing v10 tap trust reader challenge")
         let decoded = try ReaderCandidateCodecV10.decode(body)
         #expect(decoded.readerCapabilities == expectedReaderCapabilities)
+    }
+
+    private var reportingCandidate: Data {
+        Data(#"{"deviceId":"\#(trustedDeviceId)","keyId":"\#(trustedKeyId)"}"#.utf8)
+    }
+
+    @Test("inventory reporting never offers executable capabilities or falls back to scripts")
+    func reportingRefusal() async throws {
+        let sent = SentChallengeBodies()
+        let transport = SessionTestTransport(
+            challenge: { body in
+                sent.record(body)
+                return DeviceHTTPResponse(statusCode: 400, retryAfter: nil, body: Data())
+            },
+            session: { _, _ in throw AgentHTTPTransportError.invalidRequest })
+        await #expect(throws: DeviceSessionAcquisitionError.terminal) {
+            _ = try await makeClient(transport: transport, reader: .inventoryReporting).acquireSession()
+        }
+        #expect(sent.bodies == [reportingCandidate], "expected only the capability-free reporting candidate")
+        #expect(transport.requestCounts() == [1, 0])
     }
 
     private var formulaCandidate: Data {
@@ -473,46 +504,6 @@ struct DeviceSessionClientTests {
         #expect(!errors.map(String.init(describing:)).joined().contains("600"))
         #expect(DeviceSessionRetryAfter(delaySeconds: 901) == nil)
     }
-}
-
-enum CompletionDuplicate: CaseIterable, CustomTestStringConvertible, Sendable {
-    case outerState
-    case receiptDeviceId
-    case sessionToken
-
-    var testDescription: String {
-        switch self {
-        case .outerState: "outer credential state"
-        case .receiptDeviceId: "receipt device ID"
-        case .sessionToken: "nested session token"
-        }
-    }
-}
-
-enum ChallengeSubstitution: CaseIterable, CustomTestStringConvertible, Sendable {
-    case instanceId
-    case deviceId
-    case keyId
-    case bodyDigest
-    case proofKind
-    case method
-    case registeredRoute
-
-    var testDescription: String { String(describing: self) }
-}
-
-enum CompletionViolation: CaseIterable, CustomTestStringConvertible, Sendable {
-    case notReissued
-    case receiptInstanceId
-    case receiptDeviceId
-    case receiptKeyId
-    case receiptChallengeId
-    case receiptTimestamp
-    case nestedTimestamp
-    case nestedToken
-    case unknownOuterKey
-
-    var testDescription: String { String(describing: self) }
 }
 
 enum HTTPStage: Equatable, Sendable {

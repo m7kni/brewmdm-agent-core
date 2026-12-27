@@ -259,6 +259,37 @@ struct SignedPolicyPreviewTests {
         #expect(preview.versionCeilings.map(\.maximumVersion) == (version < 4 ? [] : ["2.45"]))
     }
 
+    @Test("inventory scope accepts old signed terms but still verifies trust, time and inventory", arguments: [2, 3, 4])
+    func reportingScope(version: Int) throws {
+        let device = try binding()
+        let authority = PreviewAuthority(device: device)
+        let bootstrap = try authority.bootstrap()
+        let inventory = try reportSnapshot()
+        let now = Date(timeIntervalSince1970: TimeInterval(referenceTime))
+        func scope(_ policy: Data, snapshot: HomebrewInventorySnapshotV2? = nil) throws -> SignedPolicyPreview {
+            try SignedPolicyPreview(
+                reportingPolicy: policy, bootstrap: bootstrap, device: device, inventory: snapshot ?? inventory,
+                at: now, maximumInventoryAge: 7200)
+        }
+        let issued = referenceTime - 86_400
+        let old = try authority.policy(version: version, issued: issued)
+        let terms = try scope(old)
+        #expect(terms.formulae.required == ["homebrew/core/git"])
+        #expect(terms.issuedAt == issued)
+        #expect(throws: SignedPolicyPreview.Refusal.invalidSignature) {
+            try scope(PreviewAuthority(device: device).policy(version: version, issued: issued))
+        }
+        #expect(throws: SignedPolicyPreview.Refusal.invalidTrust) {
+            try scope(authority.policy(version: version, issued: issued, target: device.keyId))
+        }
+        #expect(throws: SignedPolicyPreview.Refusal.self) {
+            try scope(authority.policy(version: version, issued: referenceTime + 1))
+        }
+        var stale = inventory
+        stale.collectedAt = "2026-08-03T05:59:59.000Z"
+        #expect(throws: SignedPolicyPreview.Refusal.inventoryTime) { try scope(old, snapshot: stale) }
+    }
+
     @Test("Rejects the wrong signer, enrolment, device or time, including for the oldest envelope", arguments: [2, 3, 4, 11, 12])
     func validatesInputs(version: Int) throws {
         let device = try binding()

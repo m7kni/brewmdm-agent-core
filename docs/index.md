@@ -22,14 +22,12 @@ device-facing integration around them.
 
 ## Consumers
 
-The macOS agent source consumes `BrewMDMBuild` and `BrewMDMInventoryCore` from an
-immutable core tag. It has not yet adopted the enrolment and reporting
-libraries.
-The Linux agent bootstrap manifest pins the same package, but declares no
-executable target. A package pin or a passing Linux core build does not mean
-that a Linux agent has shipped.
+The [macOS agent](https://github.com/m7kni/brewmdm-macos-agent) and
+[Linux agent](https://github.com/m7kni/brewmdm-linux-agent) consume this package
+from immutable core tags. Their manifests show which libraries each agent
+links. Keep that dependency pinned to a tag. To install the Linux agent, use the
+[published Debian or RPM packages](https://github.com/m7kni/brewmdm-linux-agent/releases).
 
-Neither consumer should copy these modules or use a local path dependency.
 Each consumer's direct protocol revision must match the one embedded in its
 selected core tag. Consumers do not need to select the same core tag as each
 other.

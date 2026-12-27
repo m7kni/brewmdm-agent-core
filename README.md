@@ -6,9 +6,9 @@
 [![Status: Pre-v1](https://img.shields.io/badge/Status-Pre--v1-ffbf47?style=flat)](SECURITY.md)
 [![BrewMDM](https://img.shields.io/badge/BrewMDM-brewmdm.app-003f40?style=flat)](https://brewmdm.app/)
 
-BrewMDM Agent Core is the shared, platform-neutral Swift library package for [BrewMDM](https://brewmdm.app/) endpoint agents. It provides a single implementation boundary for build identity, Homebrew inventory JSON preflight validation and protocol projection, snapshot encoding, and single-slot in-memory delivery coordination - consumed as an immutable tagged SwiftPM dependency rather than copied into product repositories.
+BrewMDM Agent Core is a Swift package shared by the [macOS agent](https://github.com/m7kni/brewmdm-macos-agent) and [Linux agent](https://github.com/m7kni/brewmdm-linux-agent). It implements build identity, device enrolment and reporting, and converts captured Homebrew output into validated inventory snapshots. Each agent selects an immutable core tag and supplies its own platform integration.
 
-> **Pre-v1 status:** BrewMDM is unreleased and has no supported release or security-backport window yet. The macOS agent consumes `BrewMDMBuild` and `BrewMDMInventoryCore` from an immutable core tag, and has not yet adopted the enrolment and reporting libraries; the Linux agent bootstrap manifest pins this package without an executable target, and a passing Linux core build does not mean a Linux agent has shipped.
+> **Pre-v1 status:** This repository publishes [tagged Swift package releases](https://github.com/m7kni/brewmdm-agent-core/releases). See the [Linux agent releases](https://github.com/m7kni/brewmdm-linux-agent/releases) for installable Linux packages.
 
 ## Architecture and dependency lockstep
 

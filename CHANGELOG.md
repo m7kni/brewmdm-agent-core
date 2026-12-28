@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.50](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.49...v0.1.50) (2026-12-28)
+
+
+### Features
+
+* repin protocol to b70daac for managed catalogue v4 ([#265](https://github.com/m7kni/brewmdm-agent-core/issues/265)) ([3b1312e](https://github.com/m7kni/brewmdm-agent-core/commit/3b1312e1d49eface79fa6e4b63368edd83da3774))
+
 ## [0.1.49](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.48...v0.1.49) (2026-12-28)
 
 

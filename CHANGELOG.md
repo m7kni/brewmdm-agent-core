@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.48](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.47...v0.1.48) (2026-12-28)
+
+
+### Features
+
+* include Ubuntu security assessments in Linux reports ([#261](https://github.com/m7kni/brewmdm-agent-core/issues/261)) ([be0040e](https://github.com/m7kni/brewmdm-agent-core/commit/be0040e30ef8947cddcfbcbb4b36c819ee1bd266))
+
 ## [0.1.47](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.46...v0.1.47) (2026-12-27)
 
 

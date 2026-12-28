@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.49](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.48...v0.1.49) (2026-12-28)
+
+
+### Features
+
+* repin protocol to 4d56f23 and add UbuntuSecurityUpdateClient ([#263](https://github.com/m7kni/brewmdm-agent-core/issues/263)) ([83a01e4](https://github.com/m7kni/brewmdm-agent-core/commit/83a01e485dd7073ac768dc8db6ceced6c0080177))
+
 ## [0.1.48](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.47...v0.1.48) (2026-12-28)
 
 

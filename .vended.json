@@ -3,11 +3,11 @@
     ".github/docs-style.md": "3b8f03a341b55fa08500c17bb95f332b7307dd02d1bd07b6307e1f3bbb40c353",
     ".github/privacy/identifier-patterns.txt": "85cadcfb81ec1dae95543723e6d6eed80fcbd0a4eed4ce2f9ec32acecd42971f",
     ".github/privacy/sweep": "127d79e73608c30551cf6f9a76dd3e7ee9a721a3043b08bcc3d0d5d99045f6bb",
-    ".github/workflow-policy/collect.rb": "a3e40f02e80499be3a1890447c8e1e79225f96f8ddf9f7eda8d41ff9350a5dfb",
-    ".github/workflow-policy/self-test": "c4a3403b1703ee7d9051b5f12535de538cc8a5b4b55e443a985d7ca7c5f8e476"
+    ".github/workflow-policy/collect.rb": "04a7c2e71f07955ab0a212ccfbd1129e10fb08b0d9e1a0022d1ea9501cb944a6",
+    ".github/workflow-policy/self-test": "8fe2ac14399ea8863db9fa59ee01d79a3cc30f1653082deefbd15c9cfe75c0f1"
   },
   "ref": "main",
   "schema": 1,
-  "sha": "88ac6486ab982c09c36d14169ac6c112ef61b19e",
+  "sha": "40764d5cc139553f2224ba1483c50930f6790914",
   "source": "rknightion/.github"
 }

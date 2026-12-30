@@ -25,6 +25,7 @@ let package = Package(
         .library(name: "BrewMDMDeviceReporting", targets: ["BrewMDMDeviceReporting"]),
         .library(name: "BrewMDMEnrollmentCore", targets: ["BrewMDMEnrollmentCore"]),
         .library(name: "BrewMDMInventoryCore", targets: ["BrewMDMInventoryCore"]),
+        .library(name: "BrewMDMJSONPreflight", targets: ["BrewMDMJSONPreflight"]),
     ],
     dependencies: [
         .package(

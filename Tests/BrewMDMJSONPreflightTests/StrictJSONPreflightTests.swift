@@ -22,6 +22,34 @@ struct StrictJSONPreflightTests {
         }
     }
 
+    @Test("accepts canonical UInt64 member values without restricting other JSON values")
+    func acceptsCanonicalUnsignedIntegerMembers() throws {
+        let payload = #"[{"\u0069ssuedAt":0,"other":-1.25e+2},{"issuedAt":18446744073709551615},-1]"#
+        try StrictJSONPreflight.validate(
+            Data(payload.utf8),
+            maximumNestingDepth: 8,
+            maximumNodes: 64,
+            canonicalUnsignedIntegerMembers: ["issuedAt", "deadlineAt"]
+        )
+    }
+
+    @Test(
+        "rejects noncanonical and nonnumeric values for selected member names only",
+        arguments: ["-0", "-1", "1.0", "1e+0", "1E0", "18446744073709551616", #""1""#, "true", "null", "[]", "{}"]
+    )
+    func rejectsNoncanonicalUnsignedIntegerMembers(_ value: String) throws {
+        let payload = Data(#"{"scopes":[{"\u0069ssuedAt":\#(value)}]}"#.utf8)
+        try StrictJSONPreflight.validate(payload, maximumNestingDepth: 8, maximumNodes: 64)
+        #expect(throws: StrictJSONPreflightError.invalidJSON) {
+            try StrictJSONPreflight.validate(
+                payload,
+                maximumNestingDepth: 8,
+                maximumNodes: 64,
+                canonicalUnsignedIntegerMembers: ["issuedAt"]
+            )
+        }
+    }
+
     @Test("rejects invalid UTF-8 with invalidUTF8")
     func rejectsInvalidUTF8() {
         let payloads = [

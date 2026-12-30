@@ -382,13 +382,20 @@ struct UbuntuSecurityUpdateClientTests {
 
     @Test("maps cancelled, terminal and exhausted session acquisition without sending")
     func sessionAcquisitionErrorMapping() async {
-        let cases: [(DeviceSessionAcquisitionError, UbuntuSecurityUpdateClientError, Int, [TimeInterval])] = [
-            (.cancelled, .cancelled, 1, []),
-            (.terminal, .authenticationFailed, 1, []),
-            (.retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 7)), .unavailable, 3, [7, 7]),
+        struct Scenario {
+            let failure: DeviceSessionAcquisitionError
+            let expectedError: UbuntuSecurityUpdateClientError
+            let attempts: Int
+            let delays: [TimeInterval]
+        }
+
+        let cases: [Scenario] = [
+            .init(failure: .cancelled, expectedError: .cancelled, attempts: 1, delays: []),
+            .init(failure: .terminal, expectedError: .authenticationFailed, attempts: 1, delays: []),
+            .init(failure: .retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 7)), expectedError: .unavailable, attempts: 3, delays: [7, 7]),
         ]
-        for (failure, expectedError, attempts, delays) in cases {
-            let sessions = UpdateTestSessions(results: Array(repeating: .failure(failure), count: 4))
+        for scenario in cases {
+            let sessions = UpdateTestSessions(results: Array(repeating: .failure(scenario.failure), count: 4))
             let transport = UpdateTestTransport(responses: [.failure(AgentHTTPTransportError.invalidRequest)])
             let sleeps = UpdateTestSleeps()
             let client = UbuntuSecurityUpdateClient(
@@ -398,10 +405,10 @@ struct UbuntuSecurityUpdateClientTests {
                 sleep: { delay in await sleeps.record(delay) }
             )
 
-            await #expect(throws: expectedError) { _ = try await client.fetchWork() }
-            #expect(await sessions.acquireCount == attempts)
+            await #expect(throws: scenario.expectedError) { _ = try await client.fetchWork() }
+            #expect(await sessions.acquireCount == scenario.attempts)
             #expect(await transport.requests.isEmpty)
-            #expect(await sleeps.values == delays)
+            #expect(await sleeps.values == scenario.delays)
         }
     }
 

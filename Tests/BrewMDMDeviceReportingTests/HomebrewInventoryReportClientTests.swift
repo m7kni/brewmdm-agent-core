@@ -236,13 +236,20 @@ struct HomebrewInventoryReportClientTests {
 
     @Test("maps cancelled, terminal and exhausted session acquisition without uploading")
     func sessionAcquisitionErrorMapping() async {
-        let cases: [(DeviceSessionAcquisitionError, HomebrewInventoryReportError, Int, [TimeInterval])] = [
-            (.cancelled, .cancelled, 1, []),
-            (.terminal, .terminal, 1, []),
-            (.retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 7)), .unavailable, 3, [7, 7]),
+        struct Scenario {
+            let failure: DeviceSessionAcquisitionError
+            let expectedError: HomebrewInventoryReportError
+            let attempts: Int
+            let delays: [TimeInterval]
+        }
+
+        let cases: [Scenario] = [
+            .init(failure: .cancelled, expectedError: .cancelled, attempts: 1, delays: []),
+            .init(failure: .terminal, expectedError: .terminal, attempts: 1, delays: []),
+            .init(failure: .retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 7)), expectedError: .unavailable, attempts: 3, delays: [7, 7]),
         ]
-        for (failure, expectedError, attempts, delays) in cases {
-            let sessions = ReportTestRetryingSessions(results: Array(repeating: .failure(failure), count: 4))
+        for scenario in cases {
+            let sessions = ReportTestRetryingSessions(results: Array(repeating: .failure(scenario.failure), count: 4))
             let transport = ReportTestTransport(inventoryResults: [.failure(AgentHTTPTransportError.invalidRequest)])
             let sleeps = ReportTestSleeps()
             let client = HomebrewInventoryReportClient(
@@ -253,10 +260,10 @@ struct HomebrewInventoryReportClientTests {
                 sleep: { delay in await sleeps.record(delay) }
             )
 
-            await #expect(throws: expectedError) { _ = try await client.report() }
-            #expect(await sessions.count == attempts)
+            await #expect(throws: scenario.expectedError) { _ = try await client.report() }
+            #expect(await sessions.count == scenario.attempts)
             #expect(await transport.inventoryBodies.isEmpty)
-            #expect(await sleeps.values == delays)
+            #expect(await sleeps.values == scenario.delays)
         }
     }
 

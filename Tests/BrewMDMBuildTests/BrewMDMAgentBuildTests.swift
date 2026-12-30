@@ -27,7 +27,7 @@ struct BrewMDMAgentBuildTests {
         let resolution = try JSONDecoder().decode(Resolution.self, from: Data(contentsOf: lock))
         let protocolPin = try #require(resolution.protocolPin, "Expected one protocol pin at its original URL")
         #expect(BrewMDMAgentBuild.compiledProtocolRevision == protocolPin.state.revision)
-        let expectedRevision = "b70daaca04874fb0f493227d286cbd7aff6dabf9"
+        let expectedRevision = "b9b5e71852eac5a5b0fa29e8ea2bd36944585dd0"
         #expect(
             BrewMDMAgentBuild.compiledProtocolRevision == expectedRevision,
             "Compiled protocol revision must match the approved lockstep revision"

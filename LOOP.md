@@ -3,7 +3,7 @@ tier: guarded
 gate: Scripts/check.sh
 ci-required: ci-success
 ci-budget: 18m
-guarded-paths: .github/workflows/**, .github/workflow-policy/**, justfile, LOOP.md
+guarded-paths: .github/workflow-policy/**, .github/privacy/**, .github/workflows/release-please.yml, LOOP.md
 landing: pr
 
 Use the platform gates in `AGENTS.md` and CI. Every pull request job runs on a standard

@@ -380,6 +380,31 @@ struct UbuntuSecurityUpdateClientTests {
         #expect(await exhaustedTransport.requests.count == 3)
     }
 
+    @Test("maps cancelled, terminal and exhausted session acquisition without sending")
+    func sessionAcquisitionErrorMapping() async {
+        let cases: [(DeviceSessionAcquisitionError, UbuntuSecurityUpdateClientError, Int, [TimeInterval])] = [
+            (.cancelled, .cancelled, 1, []),
+            (.terminal, .authenticationFailed, 1, []),
+            (.retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 7)), .unavailable, 3, [7, 7]),
+        ]
+        for (failure, expectedError, attempts, delays) in cases {
+            let sessions = UpdateTestSessions(results: Array(repeating: .failure(failure), count: 4))
+            let transport = UpdateTestTransport(responses: [.failure(AgentHTTPTransportError.invalidRequest)])
+            let sleeps = UpdateTestSleeps()
+            let client = UbuntuSecurityUpdateClient(
+                sessionAcquirer: sessions,
+                transport: transport,
+                retryPolicy: ReportingRetryPolicy(random: { 0 }),
+                sleep: { delay in await sleeps.record(delay) }
+            )
+
+            await #expect(throws: expectedError) { _ = try await client.fetchWork() }
+            #expect(await sessions.acquireCount == attempts)
+            #expect(await transport.requests.isEmpty)
+            #expect(await sleeps.values == delays)
+        }
+    }
+
     @Test("propagates session authentication failure and cancellation cleanly")
     func authenticationFailureAndCancellation() async {
         let authClient = UbuntuSecurityUpdateClient(

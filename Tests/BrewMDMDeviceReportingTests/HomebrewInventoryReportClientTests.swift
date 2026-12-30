@@ -234,6 +234,32 @@ struct HomebrewInventoryReportClientTests {
         #expect(delays == [600, 600])
     }
 
+    @Test("maps cancelled, terminal and exhausted session acquisition without uploading")
+    func sessionAcquisitionErrorMapping() async {
+        let cases: [(DeviceSessionAcquisitionError, HomebrewInventoryReportError, Int, [TimeInterval])] = [
+            (.cancelled, .cancelled, 1, []),
+            (.terminal, .terminal, 1, []),
+            (.retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 7)), .unavailable, 3, [7, 7]),
+        ]
+        for (failure, expectedError, attempts, delays) in cases {
+            let sessions = ReportTestRetryingSessions(results: Array(repeating: .failure(failure), count: 4))
+            let transport = ReportTestTransport(inventoryResults: [.failure(AgentHTTPTransportError.invalidRequest)])
+            let sleeps = ReportTestSleeps()
+            let client = HomebrewInventoryReportClient(
+                collect: { try reportSnapshot() },
+                sessionAcquirer: sessions,
+                transport: transport,
+                retryPolicy: ReportingRetryPolicy(random: { 0 }),
+                sleep: { delay in await sleeps.record(delay) }
+            )
+
+            await #expect(throws: expectedError) { _ = try await client.report() }
+            #expect(await sessions.count == attempts)
+            #expect(await transport.inventoryBodies.isEmpty)
+            #expect(await sleeps.values == delays)
+        }
+    }
+
     @Test("a timeout or gateway failure retries the exact retained bytes with backoff", arguments: [408, 502, 504])
     func transientStatusRetriesInventory(_ status: Int) async throws {
         let transport = ReportTestTransport(

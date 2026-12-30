@@ -380,6 +380,38 @@ struct UbuntuSecurityUpdateClientTests {
         #expect(await exhaustedTransport.requests.count == 3)
     }
 
+    @Test("maps cancelled, terminal and exhausted session acquisition without sending")
+    func sessionAcquisitionErrorMapping() async {
+        struct Scenario {
+            let failure: DeviceSessionAcquisitionError
+            let expectedError: UbuntuSecurityUpdateClientError
+            let attempts: Int
+            let delays: [TimeInterval]
+        }
+
+        let cases: [Scenario] = [
+            .init(failure: .cancelled, expectedError: .cancelled, attempts: 1, delays: []),
+            .init(failure: .terminal, expectedError: .authenticationFailed, attempts: 1, delays: []),
+            .init(failure: .retryable(retryAfter: DeviceSessionRetryAfter(delaySeconds: 7)), expectedError: .unavailable, attempts: 3, delays: [7, 7]),
+        ]
+        for scenario in cases {
+            let sessions = UpdateTestSessions(results: Array(repeating: .failure(scenario.failure), count: 4))
+            let transport = UpdateTestTransport(responses: [.failure(AgentHTTPTransportError.invalidRequest)])
+            let sleeps = UpdateTestSleeps()
+            let client = UbuntuSecurityUpdateClient(
+                sessionAcquirer: sessions,
+                transport: transport,
+                retryPolicy: ReportingRetryPolicy(random: { 0 }),
+                sleep: { delay in await sleeps.record(delay) }
+            )
+
+            await #expect(throws: scenario.expectedError) { _ = try await client.fetchWork() }
+            #expect(await sessions.acquireCount == scenario.attempts)
+            #expect(await transport.requests.isEmpty)
+            #expect(await sleeps.values == scenario.delays)
+        }
+    }
+
     @Test("propagates session authentication failure and cancellation cleanly")
     func authenticationFailureAndCancellation() async {
         let authClient = UbuntuSecurityUpdateClient(

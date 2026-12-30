@@ -107,8 +107,7 @@ public struct UbuntuSecurityUpdateClient: Sendable {
 
     private let sessionAcquirer: any DeviceSessionAcquiring
     private let transport: any UbuntuSecurityUpdateHTTPTransport
-    private let retryPolicy: ReportingRetryPolicy
-    private let sleep: @Sendable (TimeInterval) async throws -> Void
+    private let retrySleeper: ReportingRetrySleeper
 
     public init(
         sessionAcquirer: any DeviceSessionAcquiring,
@@ -120,8 +119,7 @@ public struct UbuntuSecurityUpdateClient: Sendable {
     ) {
         self.sessionAcquirer = sessionAcquirer
         self.transport = transport
-        self.retryPolicy = retryPolicy
-        self.sleep = sleep
+        retrySleeper = ReportingRetrySleeper(policy: retryPolicy, sleep: sleep)
     }
 
     public static func authorizationHeaderValue(for credential: DeviceSessionCredential) -> String {
@@ -215,7 +213,11 @@ public struct UbuntuSecurityUpdateClient: Sendable {
                     sawUnauthorized = true
                     shouldReacquire = true
                 case .retry(let retryAfter):
-                    try await sleepBeforeRetry(ordinal: transientAttempts, retryAfter: retryAfter)
+                    do {
+                        try await retrySleeper.sleepBeforeRetry(ordinal: transientAttempts, retryAfter: retryAfter)
+                    } catch {
+                        throw error == .cancelled ? UbuntuSecurityUpdateClientError.cancelled : .unavailable
+                    }
                 }
             }
         }
@@ -263,54 +265,24 @@ public struct UbuntuSecurityUpdateClient: Sendable {
 
     private func acquireCredential(cycle: Int) async throws -> DeviceSessionCredential? {
         do {
-            return try await sessionAcquirer.acquireSession()
-        } catch let error as DeviceSessionAcquisitionError {
+            return try await sessionAcquirer.acquireReportingSession()
+        } catch {
             switch error {
             case .retryable(let retryAfter):
                 guard cycle < Self.maxSessionAcquisitionCycles else {
                     throw UbuntuSecurityUpdateClientError.unavailable
                 }
-                try await sleepBeforeSessionRetry(ordinal: cycle, retryAfter: retryAfter)
+                do {
+                    try await retrySleeper.sleepBeforeSessionRetry(ordinal: cycle, retryAfter: retryAfter)
+                } catch {
+                    throw error == .cancelled ? UbuntuSecurityUpdateClientError.cancelled : .unavailable
+                }
                 return nil
             case .terminal:
                 throw UbuntuSecurityUpdateClientError.authenticationFailed
             case .cancelled:
                 throw UbuntuSecurityUpdateClientError.cancelled
             }
-        } catch is CancellationError {
-            throw UbuntuSecurityUpdateClientError.cancelled
-        } catch {
-            if Task.isCancelled { throw UbuntuSecurityUpdateClientError.cancelled }
-            throw UbuntuSecurityUpdateClientError.authenticationFailed
-        }
-    }
-
-    private func sleepBeforeRetry(ordinal: Int, retryAfter: String?) async throws {
-        do {
-            try await sleep(retryPolicy.delay(forRetryOrdinal: ordinal, retryAfter: retryAfter))
-        } catch is CancellationError {
-            throw UbuntuSecurityUpdateClientError.cancelled
-        } catch {
-            if Task.isCancelled { throw UbuntuSecurityUpdateClientError.cancelled }
-            throw UbuntuSecurityUpdateClientError.unavailable
-        }
-    }
-
-    private func sleepBeforeSessionRetry(
-        ordinal: Int,
-        retryAfter: DeviceSessionRetryAfter?
-    ) async throws {
-        do {
-            try await sleep(
-                retryPolicy.delay(
-                    forRetryOrdinal: ordinal,
-                    deviceSessionRetryAfter: retryAfter
-                ))
-        } catch is CancellationError {
-            throw UbuntuSecurityUpdateClientError.cancelled
-        } catch {
-            if Task.isCancelled { throw UbuntuSecurityUpdateClientError.cancelled }
-            throw UbuntuSecurityUpdateClientError.unavailable
         }
     }
 

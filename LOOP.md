@@ -2,6 +2,7 @@
 tier: guarded
 gate: Scripts/check.sh
 ci-required: ci-success
+ci-budget: 18m
 guarded-paths: .github/workflows/**, .github/workflow-policy/**, justfile, LOOP.md
 landing: pr
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.51](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.50...v0.1.51) (2026-12-30)
+
+
+### Features
+
+* **preflight:** expose strict JSON validation as a library ([#278](https://github.com/m7kni/brewmdm-agent-core/issues/278)) ([701edb3](https://github.com/m7kni/brewmdm-agent-core/commit/701edb39000012f85c2234fe9f37f28e6f993186))
+* **protocol:** adopt BrewMDM Protocol v5.0.0 ([#281](https://github.com/m7kni/brewmdm-agent-core/issues/281)) ([48c88ee](https://github.com/m7kni/brewmdm-agent-core/commit/48c88ee39320df3355e2a5e81fd8990ba52d0c6a))
+
 ## [0.1.50](https://github.com/m7kni/brewmdm-agent-core/compare/v0.1.49...v0.1.50) (2026-12-28)
 
 

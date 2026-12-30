@@ -1,19 +1,29 @@
 import Foundation
 
-package enum StrictJSONPreflightError: Error, Equatable, Sendable {
+/// A failure to preflight a JSON document before decoding it.
+public enum StrictJSONPreflightError: Error, Equatable, Sendable {
     case invalidUTF8
     case invalidJSON
     case duplicateKey
     case limitExceeded
 }
 
-package enum StrictJSONPreflight {
-    package static func validate(
+/// Validates UTF-8 JSON syntax, duplicate object names and caller-supplied limits.
+public enum StrictJSONPreflight {
+    /// Validates one complete JSON value, without requiring an object at the root.
+    /// Container nesting starts at one, and each JSON value counts as one node.
+    /// The optional string byte limit counts decoded UTF-8 bytes in names and values.
+    ///
+    /// If present, object members whose decoded UTF-8 names match `canonicalUnsignedIntegerMembers`
+    /// must have a bare decimal integer value from `0` through `UInt64.max`, with no sign, leading
+    /// zeroes, fraction or exponent. The rule applies at every depth and violations throw `.invalidJSON`.
+    public static func validate(
         _ data: Data,
         maximumBytes: Int? = nil,
         maximumNestingDepth: Int,
         maximumNodes: Int,
-        maximumStringUTF8Bytes: Int? = nil
+        maximumStringUTF8Bytes: Int? = nil,
+        canonicalUnsignedIntegerMembers: [String] = []
     ) throws {
         if let maximumBytes, data.count > maximumBytes {
             throw StrictJSONPreflightError.limitExceeded
@@ -26,7 +36,8 @@ package enum StrictJSONPreflight {
             bytes: Array(data),
             maximumNestingDepth: maximumNestingDepth,
             maximumNodes: maximumNodes,
-            maximumStringUTF8Bytes: maximumStringUTF8Bytes
+            maximumStringUTF8Bytes: maximumStringUTF8Bytes,
+            canonicalUnsignedIntegerMembers: Set(canonicalUnsignedIntegerMembers.map { Data($0.utf8) })
         )
         try parser.parseDocument()
     }
@@ -37,6 +48,7 @@ private struct StrictJSONPreflightParser {
     private let maximumNestingDepth: Int
     private let maximumNodes: Int
     private let maximumStringUTF8Bytes: Int?
+    private let canonicalUnsignedIntegerMembers: Set<Data>
     private var position = 0
     private var nodeCount = 0
 
@@ -44,12 +56,14 @@ private struct StrictJSONPreflightParser {
         bytes: [UInt8],
         maximumNestingDepth: Int,
         maximumNodes: Int,
-        maximumStringUTF8Bytes: Int?
+        maximumStringUTF8Bytes: Int?,
+        canonicalUnsignedIntegerMembers: Set<Data>
     ) {
         self.bytes = bytes
         self.maximumNestingDepth = maximumNestingDepth
         self.maximumNodes = maximumNodes
         self.maximumStringUTF8Bytes = maximumStringUTF8Bytes
+        self.canonicalUnsignedIntegerMembers = canonicalUnsignedIntegerMembers
     }
 
     mutating func parseDocument() throws {
@@ -59,12 +73,16 @@ private struct StrictJSONPreflightParser {
         guard position == bytes.count else { throw StrictJSONPreflightError.invalidJSON }
     }
 
-    private mutating func parseValue(containerDepth: Int) throws {
+    private mutating func parseValue(containerDepth: Int, requiresCanonicalUnsignedInteger: Bool = false) throws {
         nodeCount += 1
         guard nodeCount <= maximumNodes else {
             throw StrictJSONPreflightError.limitExceeded
         }
         guard let byte = currentByte else { throw StrictJSONPreflightError.invalidJSON }
+        if requiresCanonicalUnsignedInteger {
+            try parseNumber(requiresCanonicalUnsignedInteger: true)
+            return
+        }
 
         switch byte {
         case 0x7B: try parseObject(parentDepth: containerDepth)
@@ -97,7 +115,10 @@ private struct StrictJSONPreflightParser {
             skipWhitespace()
             guard consume(0x3A) else { throw StrictJSONPreflightError.invalidJSON }
             skipWhitespace()
-            try parseValue(containerDepth: depth)
+            try parseValue(
+                containerDepth: depth,
+                requiresCanonicalUnsignedInteger: canonicalUnsignedIntegerMembers.contains(memberName)
+            )
             skipWhitespace()
             if consume(0x7D) { return }
             guard consume(0x2C) else { throw StrictJSONPreflightError.invalidJSON }
@@ -233,8 +254,9 @@ private struct StrictJSONPreflightParser {
         }
     }
 
-    private mutating func parseNumber() throws {
-        if consume(0x2D), currentByte == nil { throw StrictJSONPreflightError.invalidJSON }
+    private mutating func parseNumber(requiresCanonicalUnsignedInteger: Bool = false) throws {
+        let start = position
+        if !requiresCanonicalUnsignedInteger { _ = consume(0x2D) }
 
         if consume(0x30) {
             if let byte = currentByte, (0x30...0x39).contains(byte) {
@@ -246,6 +268,18 @@ private struct StrictJSONPreflightParser {
             }
             position += 1
             while let byte = currentByte, (0x30...0x39).contains(byte) { position += 1 }
+        }
+
+        if requiresCanonicalUnsignedInteger {
+            // UInt64.max has 20 digits; avoid allocating a string for longer tokens.
+            guard position - start <= 20,
+                let digits = String(bytes: bytes[start..<position], encoding: .ascii),
+                UInt64(digits) != nil
+            else {
+                throw StrictJSONPreflightError.invalidJSON
+            }
+            // The enclosing object requires a delimiter, so a fraction or exponent is rejected.
+            return
         }
 
         if consume(0x2E) {

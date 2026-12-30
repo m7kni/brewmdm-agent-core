@@ -45,8 +45,7 @@ public struct HomebrewInventoryReportClient: Sendable {
     private let collect: @Sendable () async throws -> HomebrewInventorySnapshotV2
     private let sessionAcquirer: any DeviceSessionAcquiring
     private let transport: any DeviceHTTPTransport
-    private let retryPolicy: ReportingRetryPolicy
-    private let sleep: @Sendable (TimeInterval) async throws -> Void
+    private let retrySleeper: ReportingRetrySleeper
 
     public init(
         collect: @escaping @Sendable () async throws -> HomebrewInventorySnapshotV2,
@@ -60,8 +59,7 @@ public struct HomebrewInventoryReportClient: Sendable {
         self.collect = collect
         self.sessionAcquirer = sessionAcquirer
         self.transport = transport
-        self.retryPolicy = retryPolicy
-        self.sleep = sleep
+        retrySleeper = ReportingRetrySleeper(policy: retryPolicy, sleep: sleep)
     }
 
     // swiftlint:disable:next cyclomatic_complexity - one state machine, easier to check whole
@@ -73,28 +71,27 @@ public struct HomebrewInventoryReportClient: Sendable {
             if Task.isCancelled { throw HomebrewInventoryReportError.cancelled }
             let credential: DeviceSessionCredential
             do {
-                credential = try await sessionAcquirer.acquireSession()
-            } catch let error as DeviceSessionAcquisitionError {
+                credential = try await sessionAcquirer.acquireReportingSession()
+            } catch {
                 switch error {
                 case .retryable(let retryAfter):
                     guard acquisitionCycle < 3 else {
                         throw HomebrewInventoryReportError.unavailable
                     }
-                    try await sleepBeforeSessionRetry(
-                        ordinal: acquisitionCycle,
-                        retryAfter: retryAfter
-                    )
+                    do {
+                        try await retrySleeper.sleepBeforeSessionRetry(
+                            ordinal: acquisitionCycle,
+                            retryAfter: retryAfter
+                        )
+                    } catch {
+                        throw error == .cancelled ? HomebrewInventoryReportError.cancelled : .unavailable
+                    }
                     continue
                 case .terminal:
                     throw HomebrewInventoryReportError.terminal
                 case .cancelled:
                     throw HomebrewInventoryReportError.cancelled
                 }
-            } catch is CancellationError {
-                throw HomebrewInventoryReportError.cancelled
-            } catch {
-                if Task.isCancelled { throw HomebrewInventoryReportError.cancelled }
-                throw HomebrewInventoryReportError.terminal
             }
             while uploadAttempts < 5 {
                 if Task.isCancelled { throw HomebrewInventoryReportError.cancelled }
@@ -118,10 +115,14 @@ public struct HomebrewInventoryReportClient: Sendable {
                         guard uploadAttempts < 5 else {
                             throw HomebrewInventoryReportError.unavailable
                         }
-                        try await sleepBeforeRetry(
-                            ordinal: uploadAttempts,
-                            retryAfter: response.retryAfter
-                        )
+                        do {
+                            try await retrySleeper.sleepBeforeRetry(
+                                ordinal: uploadAttempts,
+                                retryAfter: response.retryAfter
+                            )
+                        } catch {
+                            throw error == .cancelled ? HomebrewInventoryReportError.cancelled : .unavailable
+                        }
                         continue
                     default:
                         throw HomebrewInventoryReportError.terminal
@@ -129,7 +130,11 @@ public struct HomebrewInventoryReportClient: Sendable {
                 } catch let error as AgentHTTPTransportError
                     where error == .transportFailed && uploadAttempts < 5
                 {
-                    try await sleepBeforeRetry(ordinal: uploadAttempts, retryAfter: nil)
+                    do {
+                        try await retrySleeper.sleepBeforeRetry(ordinal: uploadAttempts, retryAfter: nil)
+                    } catch {
+                        throw error == .cancelled ? HomebrewInventoryReportError.cancelled : .unavailable
+                    }
                     continue
                 } catch let error as AgentHTTPTransportError {
                     if error == .cancelled {
@@ -172,35 +177,6 @@ public struct HomebrewInventoryReportClient: Sendable {
         } catch {
             if Task.isCancelled { throw HomebrewInventoryReportError.cancelled }
             throw HomebrewInventoryReportError.invalidReport
-        }
-    }
-
-    private func sleepBeforeRetry(ordinal: Int, retryAfter: String?) async throws {
-        do {
-            try await sleep(retryPolicy.delay(forRetryOrdinal: ordinal, retryAfter: retryAfter))
-        } catch is CancellationError {
-            throw HomebrewInventoryReportError.cancelled
-        } catch {
-            if Task.isCancelled { throw HomebrewInventoryReportError.cancelled }
-            throw HomebrewInventoryReportError.unavailable
-        }
-    }
-
-    private func sleepBeforeSessionRetry(
-        ordinal: Int,
-        retryAfter: DeviceSessionRetryAfter?
-    ) async throws {
-        do {
-            try await sleep(
-                retryPolicy.delay(
-                    forRetryOrdinal: ordinal,
-                    deviceSessionRetryAfter: retryAfter
-                ))
-        } catch is CancellationError {
-            throw HomebrewInventoryReportError.cancelled
-        } catch {
-            if Task.isCancelled { throw HomebrewInventoryReportError.cancelled }
-            throw HomebrewInventoryReportError.unavailable
         }
     }
 
